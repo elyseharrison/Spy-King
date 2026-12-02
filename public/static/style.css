@@ -42,15 +42,76 @@ body {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
 
-#game {
-  display: block;
+.game-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  display: block;
+}
+
+.hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 1;
+  font-family: monospace;
+}
+
+.hud-detect,
+.hud-right {
+  background: rgba(0, 0, 0, 0.55);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.hud-detect {
+  width: 230px;
+  text-align: left;
+}
+
+.meter {
+  margin-top: 6px;
+  height: 10px;
+  border: 1px solid #4a5268;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+#detect-bar {
+  height: 100%;
+  width: 0;
+  background: #e0b84a;
+}
+
+.hud-right {
+  text-align: right;
+  color: #e0b84a;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.sneak-tag {
+  display: block;
+  color: #a9b1c4;
+  font-size: 12px;
+  font-weight: normal;
+  margin-top: 4px;
+}
+
+.sneak-tag[hidden] {
+  display: none;
 }
 
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
