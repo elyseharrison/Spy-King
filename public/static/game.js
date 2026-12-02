@@ -32,6 +32,11 @@
   const DETECT_CROUCH = 0.35; // detection per second while seen crouched
   const DETECT_DECAY = 0.5; // detection drop per second when unseen
 
+  // Camera zoom: the world is drawn this many times larger than before.
+  const ZOOM = 1.3;
+  const VIEW_W = W / ZOOM; // world units visible across the canvas
+  const OFF_Y = H - 70 - FLOOR_Y * ZOOM; // puts the floor ~70px above the bottom edge
+
   // ---- Level --------------------------------------------------------------
   // Solid obstacles block movement and line of sight.
   const SOLIDS = [
@@ -273,7 +278,7 @@
     }
     if (overlaps(pr, BAG)) return won();
 
-    cam = clamp(p.x + PW / 2 - W / 2, 0, WORLD_W - W);
+    cam = clamp(p.x + PW / 2 - VIEW_W / 2, 0, WORLD_W - VIEW_W);
   }
 
   // ---- Drawing: backdrop (screen space) -----------------------------------
@@ -595,6 +600,8 @@
     ctx.clearRect(0, 0, W, H);
     drawBackdrop();
     ctx.save();
+    ctx.translate(0, OFF_Y);
+    ctx.scale(ZOOM, ZOOM);
     ctx.translate(-Math.round(cam), 0);
     drawWorld();
     drawLasers();
