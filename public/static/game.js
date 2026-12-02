@@ -19,7 +19,8 @@
   const WORLD_W = 2500;
   const FLOOR_Y = 480;
   const GRAVITY = 1800;
-  const JUMP_V = -640; // peak height ~114px, clears 70px crates
+  const JUMP_V = -720; // peak height ~144px, ~0.8s airtime, clears 70px crates
+  const JUMP_BUFFER = 0.15; // seconds a jump press stays queued before landing
   const WALK_SPEED = 210;
   const CROUCH_SPEED = 95;
   const PW = 26; // player hitbox width
@@ -42,9 +43,9 @@
 
   // Lasers are deadly on contact.
   const LASERS = [
-    { x: 800, y: 462, w: 100, h: 8 }, // low: jump over
+    { x: 800, y: 462, w: 60, h: 8 }, // low: jump over
     { x: 1560, y: 428, w: 140, h: 8 }, // high: crouch under
-    { x: 2100, y: 462, w: 80, h: 8 }, // low: jump over
+    { x: 2100, y: 462, w: 60, h: 8 }, // low: jump over
   ];
 
   const BAG = { x: 2315, y: 388, w: 40, h: 32 };
@@ -57,6 +58,7 @@
   let suspicion = 0;
   let cam = 0;
   let jumpQueued = false;
+  let jumpTimer = 0; // remaining buffer time for a queued jump
   let elapsed = 0;
 
   function makeGuard(minX, maxX, speed) {
@@ -88,6 +90,7 @@
     suspicion = 0;
     cam = 0;
     jumpQueued = false;
+    jumpTimer = 0;
   }
 
   function showOverlay(title, text) {
@@ -174,11 +177,16 @@
 
     if (p.onGround) updateCrouch(!!keys.ArrowDown);
 
-    if (jumpQueued && p.onGround && !p.crouched) {
+    if (jumpTimer > 0) jumpTimer -= dt;
+    if (jumpQueued) {
+      jumpTimer = JUMP_BUFFER;
+      jumpQueued = false;
+    }
+    if (jumpTimer > 0 && p.onGround && !p.crouched) {
       p.vy = JUMP_V;
       p.onGround = false;
+      jumpTimer = 0;
     }
-    jumpQueued = false;
 
     const left = !!keys.ArrowLeft;
     const right = !!keys.ArrowRight;
