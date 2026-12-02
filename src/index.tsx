@@ -6,7 +6,33 @@ const app = new Hono()
 app.use(renderer)
 
 app.get('/', (c) => {
-  return c.render(<h1>Hello!</h1>)
+  return c.render(
+    <main class="game-page">
+      <h1 class="game-title">SPY KING</h1>
+      <div class="game-frame">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          aria-label="Spy King: sneak past guards and lasers to steal the money bag"
+        ></canvas>
+        <div id="overlay" class="overlay">
+          <h2 id="overlay-title">SPY KING</h2>
+          <p id="overlay-text"></p>
+        </div>
+      </div>
+      <section class="controls" aria-label="Controls">
+        <p>
+          <kbd>←</kbd> <kbd>→</kbd> Move &nbsp;·&nbsp; <kbd>↑</kbd> Jump &nbsp;·&nbsp; <kbd>↓</kbd> Crouch
+          (hold <kbd>↓</kbd> + move to sneak)
+        </p>
+        <p>
+          <kbd>Enter</kbd> / <kbd>Space</kbd> start &nbsp;·&nbsp; <kbd>R</kbd> restart
+        </p>
+      </section>
+      <script src="/static/game.js"></script>
+    </main>
+  )
 })
 
 export default app

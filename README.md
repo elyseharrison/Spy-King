@@ -1,21 +1,70 @@
-```txt
+# Spy King
+
+A 2D browser stealth game. A suited spy in a bowtie sneaks through a vault corridor, dodging guards and lasers, to steal the money bag without getting caught.
+
+## Project Overview
+- **Name**: Spy King
+- **Goal**: Retrieve the money bag from the vault without being caught.
+- **Core loop**: Sneak, Crouch, Jump
+- **Renderer**: HTML5 Canvas 2D (`public/static/game.js`), served by Hono on Cloudflare Pages
+
+## Controls
+| Key | Action |
+| --- | --- |
+| ← / → | Move left / right |
+| ↑ | Jump |
+| ↓ | Crouch (hold while moving to sneak) |
+| Enter / Space | Start or restart from the title/end screen |
+| R | Restart at any time |
+
+## Win / Lose
+- **Win**: Touch the money bag on the pedestal in front of the vault.
+- **Lose**:
+  - The detection meter fills while a guard's vision cone sees you. Standing is detected faster than crouching.
+  - Touching a guard.
+  - Touching a red laser.
+
+## Current Features
+- Side-scrolling level with camera follow
+- Jump over low lasers, crouch under the high laser and the duct
+- Four patrolling guards with line-of-sight vision cones (blocked by crates and ducts)
+- Detection meter with color warnings
+- Win and lose overlays with restart
+- Spy character in a charcoal suit, white shirt, and red bowtie
+
+## Entry Points
+- `GET /`: Game page (canvas, HUD, and controls help)
+- `GET /static/game.js`: Game logic
+- `GET /static/style.css`: Page styling
+
+## Project Structure
+```
+src/index.tsx          Hono route serving the game page
+src/renderer.tsx       HTML shell
+public/static/game.js  Game loop, physics, AI, rendering
+public/static/style.css
+```
+
+## Not Yet Implemented
+- Touch / mobile controls
+- Multiple levels and a level-select screen
+- Sound effects and music
+- High score or timer tracking
+
+## Recommended Next Steps
+1. Playtest and tune guard patrol speed, vision range, and detection rates.
+2. Add a second level with moving lasers and more guard types (cameras, dogs).
+3. Add sound effects for detection, lasers, and the win.
+4. Add a best-time leaderboard backed by D1 if persistence is wanted.
+
+## Development
+```bash
 npm install
-npm run dev
+npm run build
+pm2 start ecosystem.config.cjs   # serves on port 3000
 ```
 
-```txt
-npm run deploy
-```
-
-[For generating/synchronizing types based on your Worker configuration run](https://developers.cloudflare.com/workers/wrangler/commands/#types):
-
-```txt
-npm run cf-typegen
-```
-
-Pass the `CloudflareBindings` as generics when instantiation `Hono`:
-
-```ts
-// src/index.ts
-const app = new Hono<{ Bindings: CloudflareBindings }>()
-```
+## Deployment
+- **Platform**: Cloudflare Pages (`npm run deploy`)
+- **Status**: Built and running in the sandbox. Not yet deployed to production.
+- **Tech Stack**: Hono, Vite, Canvas 2D, TypeScript (JSX)
