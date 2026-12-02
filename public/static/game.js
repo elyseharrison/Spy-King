@@ -84,8 +84,6 @@
     guards = [
       makeGuard(380, 520, 55),
       makeGuard(1040, 1260, 70),
-      makeGuard(1720, 1900, 60),
-      makeGuard(2030, 2080, 40),
     ];
     suspicion = 0;
     cam = 0;
