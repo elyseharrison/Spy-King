@@ -26,7 +26,10 @@ app.get('/', (c) => {
         </div>
         <div id="overlay" class="overlay">
           <h2 id="overlay-title">SPY KING</h2>
-          <p id="overlay-text"></p>
+          <p id="overlay-text">Loading...</p>
+          <button id="start-button" class="start-button" type="button" autofocus>
+            Start
+          </button>
         </div>
       </div>
       <section class="controls" aria-label="Controls">

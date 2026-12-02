@@ -5,14 +5,29 @@
  * Win: take the money bag from the vault without being caught.
  * Lose: a guard's view fills the detection meter, you touch a guard, or you trip a laser.
  */
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
 const container = document.getElementById('game-view');
 const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayText = document.getElementById('overlay-text');
 const detectBar = document.getElementById('detect-bar');
 const sneakTag = document.getElementById('sneak-tag');
+
+// Show a readable message instead of failing silently.
+function fatal(message) {
+  console.error('[Spy King] ' + message);
+  overlayTitle.textContent = "CAN'T START";
+  overlayText.textContent = message;
+  overlay.hidden = false;
+}
+
+// Three.js is vendored under /static/vendor so it loads without a CDN.
+let THREE;
+try {
+  THREE = await import('/static/vendor/three.module.js');
+} catch (err) {
+  fatal(`The 3D engine failed to load.\n${err.message}`);
+  throw err;
+}
 
 // ---- Tuning (gameplay units are px; PX px = 1 three.js unit) --------------
 const PX = 100;
@@ -55,7 +70,14 @@ const LASERS = [
 const BAG = { x: 2315, y: 388, w: 40, h: 32 };
 
 // ---- Three.js setup -------------------------------------------------------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = (() => {
+  try {
+    return new THREE.WebGLRenderer({ antialias: true });
+  } catch (err) {
+    fatal('WebGL is not available in this browser. Try a current Chrome, Edge, Firefox, or Safari.');
+    throw err;
+  }
+})();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -648,6 +670,12 @@ window.addEventListener('blur', () => {
   for (const k of Object.keys(keys)) keys[k] = false;
 });
 
+// Clicking the game (or its Start button) starts or restarts it. This also
+// works in embedded previews where key presses don't reach the page.
+container.addEventListener('click', () => {
+  if (state !== 'playing') start();
+});
+
 window.addEventListener('resize', resize);
 resize();
 
@@ -668,3 +696,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+console.log('[Spy King] ready');

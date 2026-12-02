@@ -125,6 +125,26 @@ body {
   display: none;
 }
 
+.start-button {
+  margin-top: 20px;
+  padding: 10px 28px;
+  font: inherit;
+  font-weight: bold;
+  letter-spacing: 0.1em;
+  color: #0d1018;
+  background: #e0b84a;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.start-button:hover,
+.start-button:focus-visible {
+  background: #f0cb62;
+  outline: 2px solid #fff3c4;
+  outline-offset: 2px;
+}
+
 #overlay-title {
   font-family: Georgia, serif;
   font-size: clamp(28px, 5vw, 52px);
