@@ -1,6 +1,6 @@
 /* Spy King - a 2D sneaking game rendered on a Canvas 2D context.
  * Controls: Left/Right move, Up jump, Down crouch (hold to sneak).
- * Win: touch the money bag in the vault without being caught.
+ * Win: touch the pink jewel on the pedestal without being caught.
  * Lose: enter a guard's view until detection maxes out, touch a guard, or trip a laser.
  */
 (() => {
@@ -45,7 +45,7 @@
     { kind: 'duct', x: 1300, y: 360, w: 180, h: 80 }, // crouch to pass under
     { kind: 'crate', x: 1900, y: 420, w: 60, h: 60 }, // step up to the tower
     { kind: 'crate', x: 1960, y: 360, w: 50, h: 120 },
-    { kind: 'pedestal', x: 2300, y: 420, w: 70, h: 60 }, // bag sits on top
+    { kind: 'pedestal', x: 2300, y: 420, w: 70, h: 60 }, // jewel sits on top
   ];
 
   // Lasers are deadly on contact.
@@ -173,7 +173,7 @@
     state = 'won';
     showOverlay(
       'MISSION COMPLETE',
-      'The money bag is yours. Clean getaway.\n\nPress R or ENTER to play again.'
+      'The pink jewel is yours. Clean getaway.\n\nPress R or ENTER to play again.'
     );
   }
 
@@ -530,25 +530,6 @@
       }
     }
 
-    // Vault door at the far end.
-    ctx.fillStyle = '#4b4f57';
-    ctx.fillRect(2420, 300, 70, 180);
-    ctx.strokeStyle = '#b0b6c0';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(2455, 390, 26, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(2429, 390);
-    ctx.lineTo(2481, 390);
-    ctx.moveTo(2455, 364);
-    ctx.lineTo(2455, 416);
-    ctx.stroke();
-    ctx.fillStyle = '#e0b84a';
-    ctx.font = 'bold 12px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('VAULT', 2455, 330);
   }
 
   function drawLasers() {
@@ -567,21 +548,57 @@
     }
   }
 
-  function drawBag() {
+  // The pink jewel: a faceted gem with a pulsing glow and a sparkle.
+  function drawJewel() {
+    const L = BAG.x, R = BAG.x + BAG.w, T = BAG.y, B = BAG.y + BAG.h;
+    const cx = BAG.x + BAG.w / 2, my = BAG.y + 12;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3);
     ctx.save();
-    ctx.shadowColor = 'rgba(255,210,80,0.9)';
-    ctx.shadowBlur = 16 + 6 * Math.sin(elapsed * 4);
-    ctx.fillStyle = '#c9a14a';
+    ctx.shadowColor = 'rgba(255,90,180,0.95)';
+    ctx.shadowBlur = 14 + 8 * pulse;
+    // Main body.
+    ctx.fillStyle = '#ff4fa3';
     ctx.beginPath();
-    ctx.ellipse(BAG.x + 20, 406, 17, 14, 0, 0, Math.PI * 2);
+    ctx.moveTo(cx - 12, T);
+    ctx.lineTo(cx + 12, T);
+    ctx.lineTo(R, my);
+    ctx.lineTo(cx, B);
+    ctx.lineTo(L, my);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#a07c30';
-    ctx.fillRect(BAG.x + 14, 388, 12, 8);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#2b2110';
-    ctx.font = 'bold 16px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('$', BAG.x + 20, 412);
+    // Facets.
+    ctx.fillStyle = '#ffc2e2';
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, T);
+    ctx.lineTo(cx + 12, T);
+    ctx.lineTo(cx, my);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c2246f';
+    ctx.beginPath();
+    ctx.moveTo(L, my);
+    ctx.lineTo(cx, my);
+    ctx.lineTo(cx, B);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e0408f';
+    ctx.beginPath();
+    ctx.moveTo(R, my);
+    ctx.lineTo(cx, my);
+    ctx.lineTo(cx, B);
+    ctx.closePath();
+    ctx.fill();
+    // Sparkle that twinkles in the upper-right facet.
+    const sx = cx + 9, sy = T + 6, arm = 2 + 4 * pulse;
+    ctx.strokeStyle = `rgba(255,255,255,${0.5 + 0.5 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sx - arm, sy);
+    ctx.lineTo(sx + arm, sy);
+    ctx.moveTo(sx, sy - arm);
+    ctx.lineTo(sx, sy + arm);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -753,7 +770,7 @@
     ctx.textAlign = 'right';
     ctx.fillStyle = '#e0b84a';
     ctx.font = 'bold 14px monospace';
-    ctx.fillText('MISSION: RETRIEVE THE MONEY BAG', W - 16, 30);
+    ctx.fillText('MISSION: STEAL THE PINK JEWEL', W - 16, 30);
 
     if (p && p.crouched) {
       ctx.fillStyle = '#a9b1c4';
@@ -771,7 +788,7 @@
     ctx.translate(-Math.round(cam), 0);
     drawWorld();
     drawLasers();
-    drawBag();
+    drawJewel();
     for (const g of guards) drawVision(g);
     for (const g of guards) drawGuard(g);
     drawSpy();
@@ -804,7 +821,7 @@
   resetWorld();
   showOverlay(
     'SPY KING',
-    'Sneak past the guards and lasers.\nSteal the money bag from the vault.\nDon\'t get caught.\n\nPress ENTER or SPACE to begin.'
+    'Sneak past the guards and lasers.\nSteal the pink jewel from the pedestal.\nDon\'t get caught.\n\nPress ENTER or SPACE to begin.'
   );
 
   let last = performance.now();

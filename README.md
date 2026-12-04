@@ -1,10 +1,10 @@
 # Spy King
 
-A 2D browser stealth game. A suited spy in a bowtie sneaks through a vault corridor, dodging guards and lasers, to steal the money bag without getting caught.
+A 2D browser stealth game. A suited spy in a bowtie sneaks through an underground sewer corridor, dodging guards and lasers, to steal a big pink jewel without getting caught.
 
 ## Project Overview
 - **Name**: Spy King
-- **Goal**: Retrieve the money bag from the vault without being caught.
+- **Goal**: Steal the big pink jewel from the pedestal at the end of the corridor without being caught.
 - **Core loop**: Sneak, Crouch, Jump
 - **Renderer**: HTML5 Canvas 2D (`public/static/game.js`), served by Hono on Cloudflare Pages
 
@@ -18,7 +18,7 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks through a vault corri
 | R | Restart at any time |
 
 ## Win / Lose
-- **Win**: Touch the money bag on the pedestal in front of the vault.
+- **Win**: Touch the pink jewel on the pedestal at the end of the corridor.
 - **Lose**:
   - The detection meter fills while a guard's vision cone sees you. Standing is detected faster than crouching.
   - Touching a guard.

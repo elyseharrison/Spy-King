@@ -14,7 +14,7 @@ app.get('/', (c) => {
           id="game"
           width="960"
           height="540"
-          aria-label="Spy King: sneak past guards and lasers to steal the money bag"
+          aria-label="Spy King: sneak past guards and lasers to steal the pink jewel"
         ></canvas>
         <div id="overlay" class="overlay">
           <h2 id="overlay-title">SPY KING</h2>
@@ -30,7 +30,7 @@ app.get('/', (c) => {
           <kbd>Enter</kbd> / <kbd>Space</kbd> start &nbsp;·&nbsp; <kbd>R</kbd> restart
         </p>
       </section>
-      <script src="/static/game.js?v=underground"></script>
+      <script src="/static/game.js?v=jewel"></script>
     </main>
   )
 })
