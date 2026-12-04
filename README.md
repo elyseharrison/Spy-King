@@ -25,12 +25,15 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks through a vault corri
   - Touching a red laser.
 
 ## Current Features
-- Side-scrolling level with camera follow
+- Side-scrolling level with camera follow, zoomed to 1.6x
 - Jump over low lasers, crouch under the high laser and the duct
+- Short step crate before each tall orange crate tower, so the spy can climb up in two jumps
 - Three patrolling guards with line-of-sight vision cones (blocked by crates and ducts)
 - Detection meter with color warnings
 - Win and lose overlays with restart
 - Spy character in a charcoal suit, white shirt, and red bowtie
+- Underground sewer look: brick wall with stains, wall lamps, drips, a drainage channel with flowing water, and grates
+- Decorative pipes (main and secondary horizontal pipes, vertical risers, valves). Pipes are scenery only and do not affect gameplay or collision.
 
 ## Entry Points
 - `GET /`: Game page (canvas, HUD, and controls help)

@@ -286,50 +286,208 @@
 
   // ---- Drawing: backdrop (screen space) -----------------------------------
   function drawBackdrop() {
-    ctx.fillStyle = '#14171f';
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#050807');
+    sky.addColorStop(1, '#101815');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
-    // Wallpaper stripes with slight parallax.
-    const off = -((cam * 0.4) % 80);
-    ctx.fillStyle = 'rgba(255,255,255,0.025)';
-    for (let x = off - 80; x < W + 80; x += 80) ctx.fillRect(x, 0, 40, FLOOR_Y);
+  }
+
+  // ---- Underground set dressing -------------------------------------------
+  // Pipes, drips, and lamps are scenery only: they never block movement.
+  const MAIN_PIPE = { y: 200, r: 11 };
+  const SECONDARY_PIPE = { y: 236, r: 6 };
+  const PIPE_COLUMNS = [300, 1180, 2060];
+  const VALVES = [700, 1800];
+  const DRIP_SOURCES = [420, 1000, 1460, 2220];
+  const WALL_LAMPS = [250, 900, 1500, 2200];
+  const DRAIN_GRATES = [620, 1350, 2380];
+  const RUST_SPOTS = [
+    [140, 330],
+    [760, 300],
+    [1420, 340],
+    [1990, 310],
+    [2380, 270],
+  ];
+
+  // Brick sewer wall, pre-rendered once so it costs nothing per frame.
+  let wallLayer = null;
+  function buildWallLayer() {
+    const top = 150;
+    const height = FLOOR_Y + 50 - top;
+    const c = document.createElement('canvas');
+    c.width = WORLD_W;
+    c.height = height;
+    const g = c.getContext('2d');
+    g.fillStyle = '#121a18'; // mortar
+    g.fillRect(0, 0, c.width, c.height);
+
+    const BW = 48;
+    const BH = 20;
+    let row = 0;
+    for (let y = 0; y < height; y += BH, row++) {
+      const offset = row % 2 ? BW / 2 : 0;
+      for (let x = -BW; x < c.width; x += BW) {
+        const v = Math.abs(x * 7 + y * 13) % 9; // stable per-brick variation
+        g.fillStyle = `rgb(${34 + v},${46 + v},${42 + v})`;
+        g.fillRect(x + offset + 1, y + 1, BW - 2, BH - 2);
+      }
+    }
+
+    // Water stains running down the wall.
+    for (let x = 90; x < WORLD_W; x += 230) {
+      const sg = g.createLinearGradient(0, 0, 0, 150);
+      sg.addColorStop(0, 'rgba(20,50,46,0.55)');
+      sg.addColorStop(1, 'rgba(20,50,46,0)');
+      g.fillStyle = sg;
+      g.fillRect(x, 0, 26 + ((x * 3) % 20), 150);
+    }
+
+    // Rust blotches.
+    g.fillStyle = 'rgba(130,70,35,0.22)';
+    for (const [x, y] of RUST_SPOTS) {
+      g.beginPath();
+      g.arc(x, y - top, 22, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Grime darkens toward the floor.
+    const grime = g.createLinearGradient(0, height - 130, 0, height);
+    grime.addColorStop(0, 'rgba(0,0,0,0)');
+    grime.addColorStop(1, 'rgba(0,0,0,0.65)');
+    g.fillStyle = grime;
+    g.fillRect(0, height - 130, c.width, 130);
+
+    wallLayer = { canvas: c, top };
+  }
+
+  function drawWallLamps() {
+    for (const x of WALL_LAMPS) {
+      const y = 275;
+      const glow = ctx.createRadialGradient(x, y, 4, x, y, 150);
+      glow.addColorStop(0, 'rgba(200,230,160,0.20)');
+      glow.addColorStop(1, 'rgba(200,230,160,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 150, y - 150, 300, 300);
+      // Caged bulb on a bracket.
+      ctx.fillStyle = '#20262a';
+      ctx.fillRect(x - 2, y - 30, 4, 12);
+      ctx.fillStyle = '#2a3034';
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y - 18);
+      ctx.lineTo(x + 12, y - 18);
+      ctx.lineTo(x + 8, y);
+      ctx.lineTo(x - 8, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e4eda6';
+      ctx.beginPath();
+      ctx.arc(x, y - 8, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawHorizontalPipe(y, r, base, flangeEvery) {
+    ctx.fillStyle = base;
+    ctx.fillRect(0, y - r, WORLD_W, r * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(0, y - r + 2, WORLD_W, Math.max(2, r * 0.35));
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(0, y + r - Math.max(2, r * 0.3), WORLD_W, Math.max(2, r * 0.3));
+    if (flangeEvery) {
+      ctx.fillStyle = '#2f3a35';
+      for (let x = 40; x < WORLD_W; x += flangeEvery) {
+        ctx.fillRect(x, y - r - 3, 8, r * 2 + 6);
+      }
+    }
+  }
+
+  function drawVerticalPipe(x, r, top, bottom) {
+    ctx.fillStyle = '#4f5d56';
+    ctx.fillRect(x - r, top, r * 2, bottom - top);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(x - r + 2, top, Math.max(2, r * 0.35), bottom - top);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(x + r - 3, top, 3, bottom - top);
+    ctx.fillStyle = '#2f3a35';
+    for (let y = top + 30; y < bottom; y += 150) {
+      ctx.fillRect(x - r - 3, y, r * 2 + 6, 8);
+    }
+  }
+
+  // A red valve wheel mounted on the main pipe. It turns slowly.
+  function drawValve(x, y, spin) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(spin);
+    ctx.strokeStyle = '#b3412e';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(9, 0);
+    ctx.moveTo(0, -9);
+    ctx.lineTo(0, 9);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#2f3a35';
+    ctx.fillRect(x - 3, y - 3, 6, 6);
+  }
+
+  // Water drips from the main pipe and lands in a puddle on the floor.
+  function drawDrips() {
+    const startY = MAIN_PIPE.y + MAIN_PIPE.r;
+    const fallH = FLOOR_Y - startY;
+    for (const x of DRIP_SOURCES) {
+      for (let i = 0; i < 2; i++) {
+        const t = (elapsed * 0.55 + i * 0.5 + x * 0.0013) % 1;
+        ctx.fillStyle = 'rgba(140,220,200,0.75)';
+        ctx.fillRect(x - 1, startY + t * fallH, 2, 7);
+      }
+      ctx.fillStyle = 'rgba(90,160,150,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(x, FLOOR_Y + 2, 16, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Concrete floor with a drainage channel, grates, and a flowing water line.
+  function drawFloor() {
+    ctx.fillStyle = '#262a28';
+    ctx.fillRect(0, FLOOR_Y, WORLD_W, H);
+    ctx.fillStyle = '#1a1d1b';
+    for (let x = 0; x < WORLD_W; x += 120) ctx.fillRect(x, FLOOR_Y, 2, H);
+    ctx.fillStyle = '#4b5550';
+    ctx.fillRect(0, FLOOR_Y, WORLD_W, 3);
+
+    ctx.fillStyle = '#132925';
+    ctx.fillRect(0, FLOOR_Y + 18, WORLD_W, 14);
+    ctx.fillStyle = 'rgba(120,200,170,0.18)';
+    for (let x = (elapsed * 30) % 60 - 60; x < WORLD_W; x += 60) {
+      ctx.fillRect(x, FLOOR_Y + 21, 28, 2);
+    }
+
+    for (const x of DRAIN_GRATES) {
+      ctx.fillStyle = '#101312';
+      ctx.fillRect(x, FLOOR_Y + 2, 50, 10);
+      ctx.fillStyle = '#3a4340';
+      for (let gx = x + 4; gx < x + 50; gx += 8) ctx.fillRect(gx, FLOOR_Y + 3, 2, 8);
+    }
   }
 
   // ---- Drawing: world (world space) ---------------------------------------
   function drawWorld() {
-    // Wall panels and framed pictures.
-    for (const x of [200, 620, 1100, 1550, 2150]) {
-      ctx.fillStyle = '#2a2116';
-      ctx.fillRect(x, 110, 100, 80);
-      ctx.fillStyle = '#3b3328';
-      ctx.fillRect(x + 8, 118, 84, 64);
-      ctx.fillStyle = 'rgba(224,184,74,0.18)';
-      ctx.fillRect(x + 20, 132, 60, 36);
-    }
+    ctx.drawImage(wallLayer.canvas, 0, wallLayer.top);
+    drawWallLamps();
 
-    // Ceiling lights.
-    for (let lx = 150; lx < WORLD_W; lx += 300) {
-      const g = ctx.createRadialGradient(lx, 0, 10, lx, 0, 260);
-      g.addColorStop(0, 'rgba(255,225,160,0.14)');
-      g.addColorStop(1, 'rgba(255,225,160,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(lx - 260, 0, 520, FLOOR_Y);
-      ctx.fillStyle = '#3a3a44';
-      ctx.fillRect(lx - 20, 0, 40, 8);
-    }
+    // Pipes run behind the obstacles.
+    drawHorizontalPipe(MAIN_PIPE.y, MAIN_PIPE.r, '#5a6a60', 220);
+    drawHorizontalPipe(SECONDARY_PIPE.y, SECONDARY_PIPE.r, '#46534d', 0);
+    for (const x of PIPE_COLUMNS) drawVerticalPipe(x, 9, MAIN_PIPE.y, FLOOR_Y);
+    for (const x of VALVES) drawValve(x, MAIN_PIPE.y, elapsed * 0.6);
 
-    // Wainscot.
-    ctx.fillStyle = '#1c1f2a';
-    ctx.fillRect(0, FLOOR_Y - 90, WORLD_W, 90);
-    ctx.fillStyle = '#2c3142';
-    ctx.fillRect(0, FLOOR_Y - 90, WORLD_W, 4);
-
-    // Floor and tiles.
-    ctx.fillStyle = '#2b2933';
-    ctx.fillRect(0, FLOOR_Y, WORLD_W, H - FLOOR_Y);
-    ctx.fillStyle = '#1f1e25';
-    for (let x = 0; x < WORLD_W; x += 80) ctx.fillRect(x, FLOOR_Y, 2, H - FLOOR_Y);
-    ctx.fillStyle = '#4a4656';
-    ctx.fillRect(0, FLOOR_Y, WORLD_W, 3);
+    drawFloor();
+    drawDrips();
 
     // Obstacles.
     for (const s of SOLIDS) {
@@ -642,6 +800,7 @@
   });
 
   // ---- Loop ---------------------------------------------------------------
+  buildWallLayer();
   resetWorld();
   showOverlay(
     'SPY KING',
