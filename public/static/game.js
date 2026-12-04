@@ -33,7 +33,7 @@
   const DETECT_DECAY = 0.5; // detection drop per second when unseen
 
   // Camera zoom: the world is drawn this many times larger than before.
-  const ZOOM = 1.3;
+  const ZOOM = 1.6;
   const VIEW_W = W / ZOOM; // world units visible across the canvas
   const OFF_Y = H - 70 - FLOOR_Y * ZOOM; // puts the floor ~70px above the bottom edge
 
