@@ -8,7 +8,7 @@ export const renderer = jsxRenderer(({ children }) => {
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Spy King</title>
         <link rel="icon" href="data:," />
-        <link href="/static/style.css?v=jewel2" rel="stylesheet" />
+        <link href="/static/style.css?v=jump2" rel="stylesheet" />
       </head>
       <body>{children}</body>
     </html>

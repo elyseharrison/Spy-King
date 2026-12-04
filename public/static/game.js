@@ -19,7 +19,7 @@
   const WORLD_W = 2500;
   const FLOOR_Y = 480;
   const GRAVITY = 1800;
-  const JUMP_V = -720; // peak height ~144px, ~0.8s airtime, clears 70px crates
+  const JUMP_V = -680; // peak height ~128px, ~0.76s airtime; step crate + 120px tower still reachable
   const JUMP_BUFFER = 0.15; // seconds a jump press stays queued before landing
   const WALK_SPEED = 210;
   const CROUCH_SPEED = 95;
