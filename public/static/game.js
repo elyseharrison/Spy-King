@@ -1,6 +1,6 @@
 /* Spy King - a 2D sneaking game rendered on a Canvas 2D context.
  * Controls: Left/Right move, Up jump, Down crouch (hold to sneak).
- * Win: touch the pink jewel on the pedestal without being caught.
+ * Win: touch the jewel on the pedestal without being caught.
  * Lose: enter a guard's view until detection maxes out, touch a guard, or trip a laser.
  */
 (() => {
@@ -173,7 +173,7 @@
     state = 'won';
     showOverlay(
       'MISSION COMPLETE',
-      'The pink jewel is yours. Clean getaway.\n\nPress R or ENTER to play again.'
+      'The jewel is yours. Clean getaway.\n\nPress R or ENTER to play again.'
     );
   }
 
@@ -548,7 +548,7 @@
     }
   }
 
-  // The pink jewel: a faceted gem with a pulsing glow and a sparkle.
+  // The jewel: a faceted gem with a pulsing glow and a sparkle.
   function drawJewel() {
     const L = BAG.x, R = BAG.x + BAG.w, T = BAG.y, B = BAG.y + BAG.h;
     const cx = BAG.x + BAG.w / 2, my = BAG.y + 12;
@@ -770,7 +770,7 @@
     ctx.textAlign = 'right';
     ctx.fillStyle = '#e0b84a';
     ctx.font = 'bold 14px monospace';
-    ctx.fillText('MISSION: STEAL THE PINK JEWEL', W - 16, 30);
+    ctx.fillText('MISSION: STEAL THE JEWEL', W - 16, 30);
 
     if (p && p.crouched) {
       ctx.fillStyle = '#a9b1c4';
@@ -821,7 +821,7 @@
   resetWorld();
   showOverlay(
     'SPY KING',
-    'Sneak past the guards and lasers.\nSteal the pink jewel from the pedestal.\nDon\'t get caught.\n\nPress ENTER or SPACE to begin.'
+    'Sneak past the guards and lasers.\nSteal the jewel from the pedestal.\nDon\'t get caught.\n\nPress ENTER or SPACE to begin.'
   );
 
   let last = performance.now();
