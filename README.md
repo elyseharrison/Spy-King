@@ -27,7 +27,7 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks through a vault corri
 ## Current Features
 - Side-scrolling level with camera follow
 - Jump over low lasers, crouch under the high laser and the duct
-- Four patrolling guards with line-of-sight vision cones (blocked by crates and ducts)
+- Three patrolling guards with line-of-sight vision cones (blocked by crates and ducts)
 - Detection meter with color warnings
 - Win and lose overlays with restart
 - Spy character in a charcoal suit, white shirt, and red bowtie
