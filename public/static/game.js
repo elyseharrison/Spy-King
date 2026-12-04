@@ -40,8 +40,10 @@
   // ---- Level --------------------------------------------------------------
   // Solid obstacles block movement and line of sight.
   const SOLIDS = [
+    { kind: 'crate', x: 500, y: 420, w: 60, h: 60 }, // step up to the tower
     { kind: 'crate', x: 560, y: 360, w: 60, h: 120 },
     { kind: 'duct', x: 1300, y: 360, w: 180, h: 80 }, // crouch to pass under
+    { kind: 'crate', x: 1900, y: 420, w: 60, h: 60 }, // step up to the tower
     { kind: 'crate', x: 1960, y: 360, w: 50, h: 120 },
     { kind: 'pedestal', x: 2300, y: 420, w: 70, h: 60 }, // bag sits on top
   ];
@@ -87,9 +89,9 @@
   function resetWorld() {
     p = makePlayer();
     guards = [
-      makeGuard(380, 520, 55),
+      makeGuard(380, 480, 55),
       makeGuard(1040, 1260, 70),
-      makeGuard(1720, 1900, 60),
+      makeGuard(1720, 1840, 60),
     ];
     suspicion = 0;
     cam = 0;
