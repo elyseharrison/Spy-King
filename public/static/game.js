@@ -40,9 +40,9 @@
   // ---- Level --------------------------------------------------------------
   // Solid obstacles block movement and line of sight.
   const SOLIDS = [
-    { kind: 'crate', x: 560, y: 410, w: 60, h: 70 },
+    { kind: 'crate', x: 560, y: 360, w: 60, h: 120 },
     { kind: 'duct', x: 1300, y: 360, w: 180, h: 80 }, // crouch to pass under
-    { kind: 'crate', x: 1960, y: 410, w: 50, h: 70 },
+    { kind: 'crate', x: 1960, y: 360, w: 50, h: 120 },
     { kind: 'pedestal', x: 2300, y: 420, w: 70, h: 60 }, // bag sits on top
   ];
 
@@ -332,17 +332,22 @@
     // Obstacles.
     for (const s of SOLIDS) {
       if (s.kind === 'crate') {
-        ctx.fillStyle = '#7a5230';
-        ctx.fillRect(s.x, s.y, s.w, s.h);
-        ctx.strokeStyle = '#4a2f19';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(s.x + 1.5, s.y + 1.5, s.w - 3, s.h - 3);
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y);
-        ctx.lineTo(s.x + s.w, s.y + s.h);
-        ctx.moveTo(s.x + s.w, s.y);
-        ctx.lineTo(s.x, s.y + s.h);
-        ctx.stroke();
+        // Draw the tower as stacked crates, each 60px tall.
+        const CRATE_H = 60;
+        for (let cy = s.y; cy < s.y + s.h; cy += CRATE_H) {
+          const ch = Math.min(CRATE_H, s.y + s.h - cy);
+          ctx.fillStyle = '#e8772e';
+          ctx.fillRect(s.x, cy, s.w, ch);
+          ctx.strokeStyle = '#9a4a14';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(s.x + 1.5, cy + 1.5, s.w - 3, ch - 3);
+          ctx.beginPath();
+          ctx.moveTo(s.x, cy);
+          ctx.lineTo(s.x + s.w, cy + ch);
+          ctx.moveTo(s.x + s.w, cy);
+          ctx.lineTo(s.x, cy + ch);
+          ctx.stroke();
+        }
       } else if (s.kind === 'duct') {
         ctx.fillStyle = '#3a4252';
         ctx.fillRect(s.x, s.y, s.w, s.h);
