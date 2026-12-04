@@ -86,10 +86,7 @@
 
   function resetWorld() {
     p = makePlayer();
-    guards = [
-      makeGuard(380, 520, 55),
-      makeGuard(1040, 1260, 70),
-    ];
+    guards = [makeGuard(380, 520, 55)];
     suspicion = 0;
     cam = 0;
     jumpQueued = false;
