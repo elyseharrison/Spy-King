@@ -828,55 +828,71 @@
     ctx.stroke();
   }
 
-  // Level 2 target: a pug sitting on the plinth, with a gold collar tag.
+  // Level 2 target: a pug sitting on the plinth, facing the viewer.
+  // Centered on the plinth, with a red collar and a gold tag.
   function drawPug() {
-    const cx = TARGET.x + 20;
+    const cx = TARGET.x + TARGET.w / 2;
     const base = TARGET.y + TARGET.h;
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3);
-    const wag = Math.sin(elapsed * 6) * 0.25;
     ctx.save();
     ctx.shadowColor = 'rgba(255,200,90,0.9)';
     ctx.shadowBlur = 12 + 8 * pulse;
-    // Curly tail.
-    ctx.strokeStyle = '#8c6a3c';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx - 15, base - 16, 5, Math.PI * 0.2 + wag, Math.PI * 1.6 + wag);
-    ctx.stroke();
-    // Body and legs.
+    // Front legs, planted under the chest.
+    ctx.fillStyle = '#b07f45';
+    ctx.fillRect(cx - 10, base - 6, 7, 6);
+    ctx.fillRect(cx + 3, base - 6, 7, 6);
+    // Round sitting body.
     ctx.fillStyle = '#c99a5b';
     ctx.beginPath();
-    ctx.ellipse(cx - 2, base - 12, 15, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, base - 14, 14, 13, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#b07f45';
-    ctx.fillRect(cx - 10, base - 6, 4, 6);
-    ctx.fillRect(cx + 4, base - 6, 4, 6);
-    // Head, floppy ear, and the black pug mask.
-    ctx.fillStyle = '#d4a666';
-    ctx.beginPath();
-    ctx.arc(cx + 12, base - 20, 9, 0, Math.PI * 2);
-    ctx.fill();
+    // Floppy ears hanging beside the head.
     ctx.fillStyle = '#2b2118';
     ctx.beginPath();
-    ctx.ellipse(cx + 7, base - 27, 3, 5, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(cx - 11, base - 32, 4, 8, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(cx + 11, base - 32, 4, 8, -0.25, 0, Math.PI * 2);
     ctx.fill();
+    // Head.
+    ctx.fillStyle = '#d4a666';
+    ctx.beginPath();
+    ctx.arc(cx, base - 31, 11, 0, Math.PI * 2);
+    ctx.fill();
+    // Black face mask around the eyes and muzzle.
+    ctx.fillStyle = '#2b2118';
+    ctx.beginPath();
+    ctx.ellipse(cx, base - 27, 8, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Eyes with a small highlight.
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#0c0a08';
+    ctx.beginPath();
+    ctx.arc(cx - 4, base - 30, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx + 4, base - 30, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6d0';
+    ctx.beginPath();
+    ctx.arc(cx - 3.3, base - 30.8, 0.7, 0, Math.PI * 2);
+    ctx.arc(cx + 4.7, base - 30.8, 0.7, 0, Math.PI * 2);
+    ctx.fill();
+    // Snout and nose.
     ctx.fillStyle = '#231a14';
     ctx.beginPath();
-    ctx.arc(cx + 17, base - 17, 5, 0, Math.PI * 2);
+    ctx.ellipse(cx, base - 23, 3.5, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#0c0a08';
     ctx.beginPath();
-    ctx.arc(cx + 14, base - 21, 1.6, 0, Math.PI * 2);
-    ctx.arc(cx + 19, base - 21, 1.6, 0, Math.PI * 2);
+    ctx.ellipse(cx, base - 24, 1.8, 1.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Collar with a gold tag.
-    ctx.shadowBlur = 0;
+    // Red collar with a gold tag.
     ctx.fillStyle = '#c4161c';
-    ctx.fillRect(cx + 6, base - 14, 10, 3);
+    ctx.fillRect(cx - 12, base - 20, 24, 3);
     ctx.fillStyle = '#e0b84a';
+    ctx.strokeStyle = '#8a6a1a';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(cx + 11, base - 10, 2, 0, Math.PI * 2);
+    ctx.arc(cx, base - 15, 3.2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
