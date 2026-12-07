@@ -907,12 +907,12 @@
     ctx.fillRect(-6 + sw, -24, 5, 24);
     ctx.fillRect(1 - sw, -24, 5, 24);
     // Uniform
-    ctx.fillStyle = '#2e5b3c';
+    ctx.fillStyle = '#b3212a';
     ctx.fillRect(-9, -50, 18, 28);
     ctx.fillStyle = '#111';
     ctx.fillRect(-9, -26, 18, 3);
     // Flashlight arm
-    ctx.fillStyle = '#2e5b3c';
+    ctx.fillStyle = '#b3212a';
     ctx.fillRect(5, -46, 12, 5);
     ctx.fillStyle = '#222';
     ctx.fillRect(15, -48, 6, 8);
