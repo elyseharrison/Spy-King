@@ -76,22 +76,23 @@
       winTitle: 'MISSION COMPLETE',
       winText: 'The pug is yours. Clean getaway.\n\nPress ENTER to play again from Level 1.',
       solids: [
-        { kind: 'stone', x: 500, y: 420, w: 60, h: 60 }, // step up to the wall
-        { kind: 'stone', x: 560, y: 360, w: 60, h: 120 },
-        { kind: 'awning', x: 1240, y: 350, w: 200, h: 90 }, // crouch to pass under
-        { kind: 'stone', x: 1900, y: 420, w: 60, h: 60 }, // step up to the wall
-        { kind: 'stone', x: 1960, y: 360, w: 50, h: 120 },
+        { kind: 'awning', x: 300, y: 350, w: 170, h: 90 }, // crouch under right away
+        { kind: 'stone', x: 640, y: 440, w: 70, h: 40 }, // low bench: hop over it
+        { kind: 'stone', x: 1100, y: 450, w: 40, h: 30 }, // staircase up...
+        { kind: 'stone', x: 1140, y: 420, w: 40, h: 60 }, // ...to a tall wall
+        { kind: 'stone', x: 1180, y: 360, w: 70, h: 120 },
+        { kind: 'stone', x: 1840, y: 430, w: 90, h: 50 }, // planter just before the pug
         { kind: 'plinth', x: 2300, y: 420, w: 70, h: 60 }, // pug sits on top
       ],
       lasers: [
-        { x: 760, y: 462, w: 60, h: 8 }, // low: jump over
-        { x: 1600, y: 428, w: 140, h: 8 }, // high: crouch under
-        { x: 2120, y: 462, w: 60, h: 8 }, // low: jump over
+        { x: 900, y: 462, w: 60, h: 8 }, // low: jump over
+        { x: 1420, y: 428, w: 140, h: 8 }, // high: crouch under
+        { x: 2060, y: 462, w: 60, h: 8 }, // low: jump over
       ],
       guards: [
-        [360, 470, 55],
-        [1000, 1200, 70],
-        [1720, 1840, 60],
+        [520, 610, 60], // patrols the short stretch after the awning
+        [1300, 1520, 75], // fast guard past the staircase
+        [1960, 2220, 70], // covers the approach to the pug
       ],
     },
   ];

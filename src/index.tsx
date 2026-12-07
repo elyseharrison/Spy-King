@@ -30,7 +30,7 @@ app.get('/', (c) => {
           <kbd>Enter</kbd> / <kbd>Space</kbd> start &nbsp;·&nbsp; <kbd>R</kbd> restart
         </p>
       </section>
-      <script src="/static/game.js?v=guard-colors"></script>
+      <script src="/static/game.js?v=level2-layout"></script>
     </main>
   )
 })
