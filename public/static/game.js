@@ -875,22 +875,23 @@
     ctx.beginPath();
     ctx.arc(cx, base - 31, 11, 0, Math.PI * 2);
     ctx.fill();
-    // Black face mask around the eyes and muzzle.
+    // Black mask: a patch over the eyes, and a separate muzzle below them.
     ctx.fillStyle = '#2b2118';
     ctx.beginPath();
-    ctx.ellipse(cx, base - 27, 8, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, base - 37, 7, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, base - 24, 4.5, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
     // Eyes with a small highlight.
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#0c0a08';
     ctx.beginPath();
-    ctx.arc(cx - 4, base - 30, 2.2, 0, Math.PI * 2);
-    ctx.arc(cx + 4, base - 30, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx - 4, base - 37, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx + 4, base - 37, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff6d0';
     ctx.beginPath();
-    ctx.arc(cx - 3.3, base - 30.8, 0.7, 0, Math.PI * 2);
-    ctx.arc(cx + 4.7, base - 30.8, 0.7, 0, Math.PI * 2);
+    ctx.arc(cx - 3.3, base - 37.8, 0.7, 0, Math.PI * 2);
+    ctx.arc(cx + 4.7, base - 37.8, 0.7, 0, Math.PI * 2);
     ctx.fill();
     // Snout and nose.
     ctx.fillStyle = '#231a14';
@@ -899,7 +900,7 @@
     ctx.fill();
     ctx.fillStyle = '#0c0a08';
     ctx.beginPath();
-    ctx.ellipse(cx, base - 24, 1.8, 1.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, base - 24.5, 1.8, 1.2, 0, 0, Math.PI * 2);
     ctx.fill();
     // Red collar snug at the neck, with a gold tag hanging below it.
     ctx.fillStyle = '#c4161c';
