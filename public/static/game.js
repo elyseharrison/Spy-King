@@ -46,6 +46,7 @@
       name: 'Level 1 · Sewer Vault',
       mission: 'MISSION: STEAL THE JEWEL',
       target: 'jewel',
+      guardShirt: '#2e5b3c', // green uniform
       winTitle: 'JEWEL SECURED',
       winText: 'The jewel is yours.\n\nNext stop: London.\n\nPress ENTER to continue.',
       solids: [
@@ -71,6 +72,7 @@
       name: 'Level 2 · London',
       mission: 'MISSION: STEAL THE PUG',
       target: 'pug',
+      guardShirt: '#b3212a', // red uniform
       winTitle: 'MISSION COMPLETE',
       winText: 'The pug is yours. Clean getaway.\n\nPress ENTER to play again from Level 1.',
       solids: [
@@ -907,12 +909,12 @@
     ctx.fillRect(-6 + sw, -24, 5, 24);
     ctx.fillRect(1 - sw, -24, 5, 24);
     // Uniform
-    ctx.fillStyle = '#b3212a';
+    ctx.fillStyle = LEVEL.guardShirt;
     ctx.fillRect(-9, -50, 18, 28);
     ctx.fillStyle = '#111';
     ctx.fillRect(-9, -26, 18, 3);
     // Flashlight arm
-    ctx.fillStyle = '#b3212a';
+    ctx.fillStyle = LEVEL.guardShirt;
     ctx.fillRect(5, -46, 12, 5);
     ctx.fillStyle = '#222';
     ctx.fillRect(15, -48, 6, 8);
