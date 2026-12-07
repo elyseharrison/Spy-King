@@ -14,7 +14,8 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and laser
 | ← / → | Move left / right |
 | ↑ | Jump |
 | ↓ | Crouch (hold while moving to sneak) |
-| Enter / Space | Start or restart from the title/end screen |
+| Enter / Space | Start or restart from the title/end screen (starts Level 1 on the title screen) |
+| 1 / 2 | Start Level 1 or Level 2 from the title screen |
 | R | Restart at any time |
 
 ## Win / Lose
@@ -25,6 +26,8 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and laser
   - Touching a red laser.
 
 ## Levels
+Pick a level on the title screen with the **1 · Sewer Vault** and **2 · London** buttons, or with the 1 and 2 keys.
+
 - **Level 1 · Sewer Vault**: underground brick corridor with pipes, valves, and drips. Target: a jewel on a stone pedestal.
 - **Level 2 · London**: night skyline with Big Ben, gas lamps, wet pavement, and rain. Target: a pug on a stone plinth. Same mechanics, with a striped awning to crouch under and stone steps to climb.
 

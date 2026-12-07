@@ -19,6 +19,10 @@ app.get('/', (c) => {
         <div id="overlay" class="overlay">
           <h2 id="overlay-title">SPY KING</h2>
           <p id="overlay-text"></p>
+          <nav id="level-select" class="level-select" aria-label="Choose a level">
+            <button type="button" class="level-button" data-level="0">1 · Sewer Vault</button>
+            <button type="button" class="level-button" data-level="1">2 · London</button>
+          </nav>
         </div>
       </div>
       <section class="controls" aria-label="Controls">
@@ -30,7 +34,7 @@ app.get('/', (c) => {
           <kbd>Enter</kbd> / <kbd>Space</kbd> start &nbsp;·&nbsp; <kbd>R</kbd> restart
         </p>
       </section>
-      <script src="/static/game.js?v=front-pug3"></script>
+      <script src="/static/game.js?v=level-picker"></script>
     </main>
   )
 })

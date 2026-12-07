@@ -80,6 +80,37 @@ body {
   margin: 0;
 }
 
+.level-select {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.level-select[hidden] {
+  display: none;
+}
+
+.level-button {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  padding: 10px 18px;
+  border: 2px solid #e0b84a;
+  border-radius: 8px;
+  background: #161b28;
+  color: #e0b84a;
+  cursor: pointer;
+}
+
+.level-button:hover,
+.level-button:focus-visible {
+  background: #e0b84a;
+  color: #161b28;
+  outline: none;
+}
+
 .controls {
   margin-top: 16px;
   font-size: 14px;

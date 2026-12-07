@@ -12,6 +12,7 @@
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayText = document.getElementById('overlay-text');
+  const levelSelect = document.getElementById('level-select');
 
   const W = canvas.width;
   const H = canvas.height;
@@ -151,9 +152,11 @@
     jumpTimer = 0;
   }
 
-  function showOverlay(title, text) {
+  // showLevels: show the level-picker buttons (title screen only).
+  function showOverlay(title, text, showLevels = false) {
     overlayTitle.textContent = title;
     overlayText.textContent = text;
+    levelSelect.hidden = !showLevels;
     overlay.hidden = false;
   }
 
@@ -162,6 +165,12 @@
     resetWorld();
     state = 'playing';
     overlay.hidden = true;
+  }
+
+  // Start a specific level from the title screen (0 = Level 1, 1 = Level 2).
+  function chooseLevel(i) {
+    loadLevel(i);
+    start();
   }
 
   // Move on after a win. After the last level, wrap back to Level 1.
@@ -1105,11 +1114,14 @@
   const PREVENT_DEFAULT = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ']);
 
   window.addEventListener('keydown', (e) => {
-    if (PREVENT_DEFAULT.has(e.key)) e.preventDefault();
+    // When a level button has focus, let Enter/Space click it instead of starting directly.
+    const onButton = e.target instanceof HTMLButtonElement;
+    if (!onButton && PREVENT_DEFAULT.has(e.key)) e.preventDefault();
     if (e.repeat) return;
     keys[e.key] = true;
     if (e.key === 'ArrowUp') jumpQueued = true;
-    if ((e.key === 'Enter' || e.key === ' ') && state !== 'playing') {
+    if ((e.key === '1' || e.key === '2') && state !== 'playing') chooseLevel(Number(e.key) - 1);
+    if ((e.key === 'Enter' || e.key === ' ') && state !== 'playing' && !onButton) {
       if (state === 'won') nextLevel();
       else start();
     }
@@ -1128,9 +1140,13 @@
   buildWallLayer();
   loadLevel(0);
   resetWorld();
+  for (const btn of levelSelect.querySelectorAll('button[data-level]')) {
+    btn.addEventListener('click', () => chooseLevel(Number(btn.dataset.level)));
+  }
   showOverlay(
     'SPY KING',
-    'Sneak past the guards and lasers.\nTwo missions: the jewel, then the pug.\nDon\'t get caught.\n\nPress ENTER or SPACE to begin.'
+    'Sneak past the guards and lasers.\nTwo missions: the jewel, then the pug.\nDon\'t get caught.\n\nPick a level below, press 1 or 2, or press ENTER to start Level 1.',
+    true
   );
 
   let last = performance.now();
