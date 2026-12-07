@@ -846,6 +846,15 @@
     ctx.save();
     ctx.shadowColor = 'rgba(255,200,90,0.9)';
     ctx.shadowBlur = 12 + 8 * pulse;
+    // Curly tail, drawn first so the body overlaps its base.
+    const wag = Math.sin(elapsed * 6) * 0.2;
+    ctx.strokeStyle = '#8c6a3c';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx + 16, base - 22, 5, Math.PI * 1.1 + wag, Math.PI * 2.4 + wag);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
     // Front legs, planted under the chest.
     ctx.fillStyle = '#b07f45';
     ctx.fillRect(cx - 10, base - 6, 7, 6);
@@ -892,14 +901,14 @@
     ctx.beginPath();
     ctx.ellipse(cx, base - 24, 1.8, 1.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Red collar with a gold tag.
+    // Red collar snug at the neck, with a gold tag hanging below it.
     ctx.fillStyle = '#c4161c';
-    ctx.fillRect(cx - 12, base - 20, 24, 3);
+    ctx.fillRect(cx - 9, base - 24, 18, 3);
     ctx.fillStyle = '#e0b84a';
     ctx.strokeStyle = '#8a6a1a';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(cx, base - 15, 3.2, 0, Math.PI * 2);
+    ctx.arc(cx, base - 19, 3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
