@@ -1,6 +1,7 @@
 /* Spy King - a 2D sneaking game rendered on a Canvas 2D context.
  * Controls: Left/Right move, Up jump, Down crouch (hold to sneak).
- * Win: touch the jewel on the pedestal without being caught.
+ * Win: reach the target on the pedestal in each level without being caught.
+ *   Level 1 (sewer): the jewel. Level 2 (London): the pug.
  * Lose: enter a guard's view until detection maxes out, touch a guard, or trip a laser.
  */
 (() => {
@@ -37,25 +38,77 @@
   const VIEW_W = W / ZOOM; // world units visible across the canvas
   const OFF_Y = H - 70 - FLOOR_Y * ZOOM; // puts the floor ~70px above the bottom edge
 
-  // ---- Level --------------------------------------------------------------
-  // Solid obstacles block movement and line of sight.
-  const SOLIDS = [
-    { kind: 'crate', x: 500, y: 420, w: 60, h: 60 }, // step up to the tower
-    { kind: 'crate', x: 560, y: 360, w: 60, h: 120 },
-    { kind: 'duct', x: 1300, y: 360, w: 180, h: 80 }, // crouch to pass under
-    { kind: 'crate', x: 1900, y: 420, w: 60, h: 60 }, // step up to the tower
-    { kind: 'crate', x: 1960, y: 360, w: 50, h: 120 },
-    { kind: 'pedestal', x: 2300, y: 420, w: 70, h: 60 }, // jewel sits on top
+  // ---- Levels -------------------------------------------------------------
+  // Every level uses the same mechanics. Only the setting, layout, and target change.
+  // Solids block movement and line of sight. Lasers are deadly on contact.
+  const LEVELS = [
+    {
+      name: 'Level 1 · Sewer Vault',
+      mission: 'MISSION: STEAL THE JEWEL',
+      target: 'jewel',
+      winTitle: 'JEWEL SECURED',
+      winText: 'The jewel is yours.\n\nNext stop: London.\n\nPress ENTER to continue.',
+      solids: [
+        { kind: 'crate', x: 500, y: 420, w: 60, h: 60 }, // step up to the tower
+        { kind: 'crate', x: 560, y: 360, w: 60, h: 120 },
+        { kind: 'duct', x: 1300, y: 360, w: 180, h: 80 }, // crouch to pass under
+        { kind: 'crate', x: 1900, y: 420, w: 60, h: 60 }, // step up to the tower
+        { kind: 'crate', x: 1960, y: 360, w: 50, h: 120 },
+        { kind: 'pedestal', x: 2300, y: 420, w: 70, h: 60 }, // jewel sits on top
+      ],
+      lasers: [
+        { x: 800, y: 462, w: 60, h: 8 }, // low: jump over
+        { x: 1560, y: 428, w: 140, h: 8 }, // high: crouch under
+        { x: 2100, y: 462, w: 60, h: 8 }, // low: jump over
+      ],
+      guards: [
+        [380, 480, 55],
+        [1040, 1260, 70],
+        [1720, 1840, 60],
+      ],
+    },
+    {
+      name: 'Level 2 · London',
+      mission: 'MISSION: STEAL THE PUG',
+      target: 'pug',
+      winTitle: 'MISSION COMPLETE',
+      winText: 'The pug is yours. Clean getaway.\n\nPress ENTER to play again from Level 1.',
+      solids: [
+        { kind: 'stone', x: 500, y: 420, w: 60, h: 60 }, // step up to the wall
+        { kind: 'stone', x: 560, y: 360, w: 60, h: 120 },
+        { kind: 'awning', x: 1240, y: 350, w: 200, h: 90 }, // crouch to pass under
+        { kind: 'stone', x: 1900, y: 420, w: 60, h: 60 }, // step up to the wall
+        { kind: 'stone', x: 1960, y: 360, w: 50, h: 120 },
+        { kind: 'plinth', x: 2300, y: 420, w: 70, h: 60 }, // pug sits on top
+      ],
+      lasers: [
+        { x: 760, y: 462, w: 60, h: 8 }, // low: jump over
+        { x: 1600, y: 428, w: 140, h: 8 }, // high: crouch under
+        { x: 2120, y: 462, w: 60, h: 8 }, // low: jump over
+      ],
+      guards: [
+        [360, 470, 55],
+        [1000, 1200, 70],
+        [1720, 1840, 60],
+      ],
+    },
   ];
 
-  // Lasers are deadly on contact.
-  const LASERS = [
-    { x: 800, y: 462, w: 60, h: 8 }, // low: jump over
-    { x: 1560, y: 428, w: 140, h: 8 }, // high: crouch under
-    { x: 2100, y: 462, w: 60, h: 8 }, // low: jump over
-  ];
+  // The target sits in the same spot on the pedestal in both levels.
+  const TARGET = { x: 2315, y: 388, w: 40, h: 32 };
 
-  const BAG = { x: 2315, y: 388, w: 40, h: 32 };
+  // Active level data, set by loadLevel().
+  let levelIndex = 0;
+  let LEVEL = LEVELS[0];
+  let SOLIDS = [];
+  let LASERS = [];
+
+  function loadLevel(i) {
+    levelIndex = i;
+    LEVEL = LEVELS[i];
+    SOLIDS = LEVEL.solids;
+    LASERS = LEVEL.lasers;
+  }
 
   // ---- State --------------------------------------------------------------
   const keys = {};
@@ -88,11 +141,7 @@
 
   function resetWorld() {
     p = makePlayer();
-    guards = [
-      makeGuard(380, 480, 55),
-      makeGuard(1040, 1260, 70),
-      makeGuard(1720, 1840, 60),
-    ];
+    guards = LEVEL.guards.map(([a, b, s]) => makeGuard(a, b, s));
     suspicion = 0;
     cam = 0;
     jumpQueued = false;
@@ -105,10 +154,17 @@
     overlay.hidden = false;
   }
 
+  // Begin or restart the current level.
   function start() {
     resetWorld();
     state = 'playing';
     overlay.hidden = true;
+  }
+
+  // Move on after a win. After the last level, wrap back to Level 1.
+  function nextLevel() {
+    loadLevel((levelIndex + 1) % LEVELS.length);
+    start();
   }
 
   // ---- Helpers ------------------------------------------------------------
@@ -171,10 +227,7 @@
 
   function won() {
     state = 'won';
-    showOverlay(
-      'MISSION COMPLETE',
-      'The jewel is yours. Clean getaway.\n\nPress R or ENTER to play again.'
-    );
+    showOverlay(LEVEL.winTitle, LEVEL.winText);
   }
 
   // ---- Update -------------------------------------------------------------
@@ -279,7 +332,7 @@
     for (const l of LASERS) {
       if (overlaps(pr, l)) return caught('You tripped a laser.');
     }
-    if (overlaps(pr, BAG)) return won();
+    if (overlaps(pr, TARGET)) return won();
 
     cam = clamp(p.x + PW / 2 - VIEW_W / 2, 0, WORLD_W - VIEW_W);
   }
@@ -287,10 +340,22 @@
   // ---- Drawing: backdrop (screen space) -----------------------------------
   function drawBackdrop() {
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#050807');
-    sky.addColorStop(1, '#101815');
+    if (LEVEL.target === 'pug') {
+      sky.addColorStop(0, '#060a1a');
+      sky.addColorStop(1, '#1c2746');
+    } else {
+      sky.addColorStop(0, '#050807');
+      sky.addColorStop(1, '#101815');
+    }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
+    if (LEVEL.target === 'pug') {
+      // Moon over the Thames.
+      ctx.fillStyle = '#f3eedb';
+      ctx.beginPath();
+      ctx.arc(W * 0.82, 80, 26, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // ---- Underground set dressing -------------------------------------------
@@ -476,7 +541,7 @@
   }
 
   // ---- Drawing: world (world space) ---------------------------------------
-  function drawWorld() {
+  function drawSewerScenery() {
     ctx.drawImage(wallLayer.canvas, 0, wallLayer.top);
     drawWallLamps();
 
@@ -488,6 +553,11 @@
 
     drawFloor();
     drawDrips();
+  }
+
+  function drawWorld() {
+    if (LEVEL.target === 'pug') drawLondonScenery();
+    else drawSewerScenery();
 
     // Obstacles.
     for (const s of SOLIDS) {
@@ -520,6 +590,12 @@
         }
         ctx.fillStyle = '#e0b84a';
         ctx.fillRect(s.x, s.y + s.h - 6, s.w, 6);
+      } else if (s.kind === 'stone') {
+        drawStoneBlock(s);
+      } else if (s.kind === 'awning') {
+        drawAwning(s);
+      } else if (s.kind === 'plinth') {
+        drawPlinth(s);
       } else if (s.kind === 'pedestal') {
         ctx.fillStyle = '#d8d2c4';
         ctx.fillRect(s.x, s.y, s.w, s.h);
@@ -550,8 +626,8 @@
 
   // The jewel: a faceted gem with a pulsing glow and a sparkle.
   function drawJewel() {
-    const L = BAG.x, R = BAG.x + BAG.w, T = BAG.y, B = BAG.y + BAG.h;
-    const cx = BAG.x + BAG.w / 2, my = BAG.y + 12;
+    const L = TARGET.x, R = TARGET.x + TARGET.w, T = TARGET.y, B = TARGET.y + TARGET.h;
+    const cx = TARGET.x + TARGET.w / 2, my = TARGET.y + 12;
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3);
     ctx.save();
     ctx.shadowColor = 'rgba(255,90,180,0.95)';
@@ -600,6 +676,211 @@
     ctx.lineTo(sx, sy + arm);
     ctx.stroke();
     ctx.restore();
+  }
+
+  // ---- London set dressing ------------------------------------------------
+  // Night skyline, Big Ben, gas lamps, and wet pavement. Scenery only.
+  const LAMP_POSTS = [240, 980, 1520, 2180];
+  const BIG_BEN_X = 1560;
+
+  function drawSkyline() {
+    for (let x = -20; x < WORLD_W; x += 70) {
+      const h = 150 + ((x * 37) % 90); // stable per-building height
+      ctx.fillStyle = '#121a30';
+      ctx.fillRect(x, FLOOR_Y - h, 66, h);
+      ctx.fillStyle = 'rgba(242,199,107,0.55)';
+      for (let wy = FLOOR_Y - h + 14; wy < FLOOR_Y - 20; wy += 22) {
+        for (let wx = x + 8; wx < x + 58; wx += 16) {
+          if (((wx * 13 + wy * 7) | 0) % 5 === 0) ctx.fillRect(wx, wy, 6, 8);
+        }
+      }
+    }
+  }
+
+  function drawBigBen() {
+    const x = BIG_BEN_X;
+    const w = 44;
+    const top = 250;
+    ctx.fillStyle = '#0e1528';
+    ctx.fillRect(x, top, w, FLOOR_Y - top);
+    ctx.beginPath(); // spire
+    ctx.moveTo(x - 2, top);
+    ctx.lineTo(x + w / 2, top - 60);
+    ctx.lineTo(x + w + 2, top);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(242,199,107,0.85)'; // clock face
+    ctx.beginPath();
+    ctx.arc(x + w / 2, top + 26, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0e1528';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, top + 26);
+    ctx.lineTo(x + w / 2, top + 17);
+    ctx.moveTo(x + w / 2, top + 26);
+    ctx.lineTo(x + w / 2 + 8, top + 26);
+    ctx.stroke();
+  }
+
+  function drawGasLamps() {
+    for (const x of LAMP_POSTS) {
+      const top = FLOOR_Y - 150;
+      const glow = ctx.createRadialGradient(x, top, 4, x, top, 140);
+      glow.addColorStop(0, 'rgba(255,214,140,0.28)');
+      glow.addColorStop(1, 'rgba(255,214,140,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 140, top - 140, 280, 280);
+      ctx.fillStyle = '#1a1f2a';
+      ctx.fillRect(x - 3, top, 6, FLOOR_Y - top); // post
+      ctx.fillRect(x - 10, top - 4, 20, 4); // cap
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillRect(x - 6, top - 18, 12, 14); // lantern
+      ctx.fillStyle = '#1a1f2a';
+      ctx.beginPath();
+      ctx.moveTo(x - 9, top - 18);
+      ctx.lineTo(x + 9, top - 18);
+      ctx.lineTo(x, top - 26);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Paving slabs, a kerb, and the Thames running along the embankment.
+  function drawPavement() {
+    ctx.fillStyle = '#2b3038';
+    ctx.fillRect(0, FLOOR_Y, WORLD_W, H);
+    ctx.fillStyle = '#20242c';
+    for (let x = 0; x < WORLD_W; x += 80) ctx.fillRect(x, FLOOR_Y, 2, H);
+    for (let y = FLOOR_Y + 30; y < H; y += 30) ctx.fillRect(0, y, WORLD_W, 1);
+    ctx.fillStyle = '#7b8290';
+    ctx.fillRect(0, FLOOR_Y, WORLD_W, 3);
+    ctx.fillStyle = '#0f2236';
+    ctx.fillRect(0, FLOOR_Y + 16, WORLD_W, 12);
+    ctx.fillStyle = 'rgba(120,170,220,0.22)';
+    for (let x = (elapsed * 24) % 60 - 60; x < WORLD_W; x += 60) {
+      ctx.fillRect(x, FLOOR_Y + 19, 26, 2);
+    }
+  }
+
+  function drawLondonScenery() {
+    drawSkyline();
+    drawBigBen();
+    drawGasLamps();
+    drawPavement();
+  }
+
+  // Grey stone blocks for London walls and steps.
+  function drawStoneBlock(s) {
+    ctx.fillStyle = '#6b727c';
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.strokeStyle = '#4a5058';
+    ctx.lineWidth = 2;
+    for (let y = s.y + 20; y < s.y + s.h; y += 20) {
+      ctx.beginPath();
+      ctx.moveTo(s.x, y);
+      ctx.lineTo(s.x + s.w, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#8a929c';
+    ctx.fillRect(s.x, s.y, s.w, 4);
+  }
+
+  // Striped shop awning at head height, with posts down to the pavement.
+  function drawAwning(s) {
+    const postTop = s.y + s.h;
+    ctx.fillStyle = '#3b3f4a';
+    ctx.fillRect(s.x + 8, postTop, 6, FLOOR_Y - postTop);
+    ctx.fillRect(s.x + s.w - 14, postTop, 6, FLOOR_Y - postTop);
+    const stripeW = 20;
+    for (let x = s.x, i = 0; x < s.x + s.w; x += stripeW, i++) {
+      ctx.fillStyle = i % 2 ? '#f4f1e8' : '#b3412e';
+      ctx.fillRect(x, s.y, Math.min(stripeW, s.x + s.w - x), s.h - 14);
+    }
+    ctx.fillStyle = '#2a2d36';
+    ctx.fillRect(s.x, s.y + s.h - 14, s.w, 14);
+  }
+
+  // Stone plinth that the pug sits on.
+  function drawPlinth(s) {
+    ctx.fillStyle = '#b8b2a4';
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.fillStyle = '#e4dccb';
+    ctx.fillRect(s.x - 4, s.y - 4, s.w + 8, 6);
+    ctx.fillStyle = '#9d978a';
+    ctx.fillRect(s.x + 8, s.y + 14, s.w - 16, s.h - 24);
+  }
+
+  // Light rain, drawn in screen space over the London scene.
+  function drawRain() {
+    ctx.strokeStyle = 'rgba(170,190,230,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 131.7) % W;
+      const y = ((elapsed * 0.9 + i * 0.37) % 1) * H;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 3, y + 10);
+    }
+    ctx.stroke();
+  }
+
+  // Level 2 target: a pug sitting on the plinth, with a gold collar tag.
+  function drawPug() {
+    const cx = TARGET.x + 20;
+    const base = TARGET.y + TARGET.h;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3);
+    const wag = Math.sin(elapsed * 6) * 0.25;
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,200,90,0.9)';
+    ctx.shadowBlur = 12 + 8 * pulse;
+    // Curly tail.
+    ctx.strokeStyle = '#8c6a3c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx - 15, base - 16, 5, Math.PI * 0.2 + wag, Math.PI * 1.6 + wag);
+    ctx.stroke();
+    // Body and legs.
+    ctx.fillStyle = '#c99a5b';
+    ctx.beginPath();
+    ctx.ellipse(cx - 2, base - 12, 15, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b07f45';
+    ctx.fillRect(cx - 10, base - 6, 4, 6);
+    ctx.fillRect(cx + 4, base - 6, 4, 6);
+    // Head, floppy ear, and the black pug mask.
+    ctx.fillStyle = '#d4a666';
+    ctx.beginPath();
+    ctx.arc(cx + 12, base - 20, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2b2118';
+    ctx.beginPath();
+    ctx.ellipse(cx + 7, base - 27, 3, 5, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#231a14';
+    ctx.beginPath();
+    ctx.arc(cx + 17, base - 17, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0c0a08';
+    ctx.beginPath();
+    ctx.arc(cx + 14, base - 21, 1.6, 0, Math.PI * 2);
+    ctx.arc(cx + 19, base - 21, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Collar with a gold tag.
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#c4161c';
+    ctx.fillRect(cx + 6, base - 14, 10, 3);
+    ctx.fillStyle = '#e0b84a';
+    ctx.beginPath();
+    ctx.arc(cx + 11, base - 10, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // The active level's target.
+  function drawTarget() {
+    if (LEVEL.target === 'pug') drawPug();
+    else drawJewel();
   }
 
   function drawVision(g) {
@@ -766,11 +1047,15 @@
     ctx.fillStyle =
       suspicion > 0.66 ? '#ff3b3b' : suspicion > 0.33 ? '#ffb13b' : '#e0b84a';
     ctx.fillRect(27, 39, 215 * suspicion, 9);
+    ctx.fillStyle = '#a9b1c4';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(LEVEL.name.toUpperCase(), 16, 70);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#e0b84a';
     ctx.font = 'bold 14px monospace';
-    ctx.fillText('MISSION: STEAL THE JEWEL', W - 16, 30);
+    ctx.fillText(LEVEL.mission, W - 16, 30);
 
     if (p && p.crouched) {
       ctx.fillStyle = '#a9b1c4';
@@ -788,11 +1073,12 @@
     ctx.translate(-Math.round(cam), 0);
     drawWorld();
     drawLasers();
-    drawJewel();
+    drawTarget();
     for (const g of guards) drawVision(g);
     for (const g of guards) drawGuard(g);
     drawSpy();
     ctx.restore();
+    if (LEVEL.target === 'pug') drawRain();
     drawHUD();
   }
 
@@ -804,7 +1090,10 @@
     if (e.repeat) return;
     keys[e.key] = true;
     if (e.key === 'ArrowUp') jumpQueued = true;
-    if ((e.key === 'Enter' || e.key === ' ') && state !== 'playing') start();
+    if ((e.key === 'Enter' || e.key === ' ') && state !== 'playing') {
+      if (state === 'won') nextLevel();
+      else start();
+    }
     if (e.key === 'r' || e.key === 'R') start();
   });
 
@@ -818,10 +1107,11 @@
 
   // ---- Loop ---------------------------------------------------------------
   buildWallLayer();
+  loadLevel(0);
   resetWorld();
   showOverlay(
     'SPY KING',
-    'Sneak past the guards and lasers.\nSteal the jewel from the pedestal.\nDon\'t get caught.\n\nPress ENTER or SPACE to begin.'
+    'Sneak past the guards and lasers.\nTwo missions: the jewel, then the pug.\nDon\'t get caught.\n\nPress ENTER or SPACE to begin.'
   );
 
   let last = performance.now();

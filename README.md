@@ -1,10 +1,10 @@
 # Spy King
 
-A 2D browser stealth game. A suited spy in a bowtie sneaks through an underground sewer corridor, dodging guards and lasers, to steal a big jewel without getting caught.
+A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and lasers to complete two missions without getting caught: steal a jewel from a sewer vault (Level 1), then steal a pug from London (Level 2).
 
 ## Project Overview
 - **Name**: Spy King
-- **Goal**: Steal the big jewel from the pedestal at the end of the corridor without being caught.
+- **Goal**: Complete both missions without being caught. Level 1 is the jewel in the sewer. Level 2 is the pug in London.
 - **Core loop**: Sneak, Crouch, Jump
 - **Renderer**: HTML5 Canvas 2D (`public/static/game.js`), served by Hono on Cloudflare Pages
 
@@ -18,11 +18,15 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks through an undergroun
 | R | Restart at any time |
 
 ## Win / Lose
-- **Win**: Touch the jewel on the pedestal at the end of the corridor.
+- **Win**: Touch the target on the pedestal at the end of each level. Level 1 target: the jewel. Level 2 target: the pug. After Level 1, press ENTER to start Level 2. After Level 2, ENTER returns to Level 1.
 - **Lose**:
   - The detection meter fills while a guard's vision cone sees you. Standing is detected faster than crouching.
   - Touching a guard.
   - Touching a red laser.
+
+## Levels
+- **Level 1 · Sewer Vault**: underground brick corridor with pipes, valves, and drips. Target: a jewel on a stone pedestal.
+- **Level 2 · London**: night skyline with Big Ben, gas lamps, wet pavement, and rain. Target: a pug on a stone plinth. Same mechanics, with a striped awning to crouch under and stone steps to climb.
 
 ## Current Features
 - Side-scrolling level with camera follow, zoomed to 1.6x
