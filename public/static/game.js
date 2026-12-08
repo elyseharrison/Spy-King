@@ -880,14 +880,6 @@
     ctx.arc(cx + 14, base - 21, 1.6, 0, Math.PI * 2);
     ctx.arc(cx + 19, base - 21, 1.6, 0, Math.PI * 2);
     ctx.fill();
-    // Collar with a gold tag.
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#c4161c';
-    ctx.fillRect(cx + 6, base - 14, 10, 3);
-    ctx.fillStyle = '#e0b84a';
-    ctx.beginPath();
-    ctx.arc(cx + 11, base - 10, 2, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
 
