@@ -31,7 +31,7 @@ Pick a level on the title screen with the **1 · Sewer Vault** and **2 · London
 - **Level 1 · Sewer Vault**: underground brick corridor with pipes, valves, and drips. Target: a jewel on a stone pedestal.
 - **Level 1 · Sewer Vault**: guards wear green shirts.
 - **Level 2 · London**: night skyline with Big Ben, gas lamps, wet pavement, and rain. Target: a pug on a stone plinth. Same mechanics, with a striped awning to crouch under and stone steps to climb. Guards wear red shirts.
-- **Pug target**: the original first design (commit afeac8c). Tan body, dark brown mask, one dark ear, curly tail, and two legs (no collar or tag). The reference-matched version is in commit d0d8920 if needed.
+- **Pug target**: the original first design (commit afeac8c). Tan body, dark brown mask, one dark ear, curly tail, and two legs (no collar or tag). Faces left (mirrored from the original). The reference-matched version is in commit d0d8920 if needed.
 
 ## Current Features
 - Side-scrolling level with camera follow, zoomed to 1.6x

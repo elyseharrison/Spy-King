@@ -846,6 +846,10 @@
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3);
     const wag = Math.sin(elapsed * 6) * 0.25;
     ctx.save();
+    // Mirror horizontally around the pug's center so it faces the other way.
+    ctx.translate(cx, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-cx, 0);
     ctx.shadowColor = 'rgba(255,200,90,0.9)';
     ctx.shadowBlur = 12 + 8 * pulse;
     // Curly tail.
