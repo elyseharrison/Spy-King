@@ -34,7 +34,7 @@ app.get('/', (c) => {
           <kbd>Enter</kbd> / <kbd>Space</kbd> start &nbsp;·&nbsp; <kbd>R</kbd> restart
         </p>
       </section>
-      <script src="/static/game.js?v=pug-eyes2"></script>
+      <script src="/static/game.js?v=pug-ref4"></script>
     </main>
   )
 })

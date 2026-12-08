@@ -29,7 +29,9 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and laser
 Pick a level on the title screen with the **1 · Sewer Vault** and **2 · London** buttons, or with the 1 and 2 keys.
 
 - **Level 1 · Sewer Vault**: underground brick corridor with pipes, valves, and drips. Target: a jewel on a stone pedestal.
-- **Level 2 · London**: night skyline with Big Ben, gas lamps, wet pavement, and rain. Target: a pug on a stone plinth. Same mechanics, with a striped awning to crouch under and stone steps to climb.
+- **Level 1 · Sewer Vault**: guards wear green shirts.
+- **Level 2 · London**: night skyline with Big Ben, gas lamps, wet pavement, and rain. Target: a pug on a stone plinth. Same mechanics, with a striped awning to crouch under and stone steps to climb. Guards wear red shirts.
+- **Pug target**: drawn from the reference illustration. Cream body, tan chest band, brown face mask with the eyes set in it, dark brown floppy ears, curled tail, four legs, and a red collar with a gold tag.
 
 ## Current Features
 - Side-scrolling level with camera follow, zoomed to 1.6x
