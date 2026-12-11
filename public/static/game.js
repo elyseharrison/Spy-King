@@ -68,6 +68,8 @@
         [1040, 1260, 70],
         [1720, 1840, 60],
       ],
+      // Spots no guard can ever see (past the crate tower, between lasers, etc.).
+      checkpoints: [710, 2055, 2230],
     },
     {
       name: 'Level 2 · London',
@@ -78,11 +80,9 @@
       winText: 'The pug is yours. Clean getaway.\n\nPress ENTER to play again from Level 1.',
       solids: [
         { kind: 'awning', x: 300, y: 350, w: 170, h: 90 }, // crouch under right away
-        { kind: 'stone', x: 640, y: 440, w: 70, h: 40 }, // low bench: hop over it
-        { kind: 'stone', x: 1100, y: 450, w: 40, h: 30 }, // staircase up...
-        { kind: 'stone', x: 1140, y: 420, w: 40, h: 60 }, // ...to a tall wall
-        { kind: 'stone', x: 1180, y: 360, w: 70, h: 120 },
-        { kind: 'stone', x: 1840, y: 430, w: 90, h: 50 }, // planter just before the pug
+        { kind: 'bench', x: 640, y: 440, w: 70, h: 40 }, // park bench: hop over it
+        { kind: 'phonebox', x: 1130, y: 384, w: 46, h: 96 }, // red telephone box: jump up onto it and over
+        { kind: 'bench', x: 1840, y: 440, w: 70, h: 40 }, // park bench just before the pug
         { kind: 'plinth', x: 2300, y: 420, w: 70, h: 60 }, // pug sits on top
       ],
       lasers: [
@@ -92,9 +92,11 @@
       ],
       guards: [
         [520, 610, 60], // patrols the short stretch after the awning
-        [1300, 1520, 75], // fast guard past the staircase
+        [1300, 1520, 75], // fast guard past the phone box
         [1960, 2220, 70], // covers the approach to the pug
       ],
+      // Spots no guard can ever see: after the bench, after the first laser, before the last bench.
+      checkpoints: [772, 1045, 1782],
     },
   ];
 
@@ -112,11 +114,13 @@
     LEVEL = LEVELS[i];
     SOLIDS = LEVEL.solids;
     LASERS = LEVEL.lasers;
+    checkpoint = -1;
+    cpToast = 0;
   }
 
   // ---- State --------------------------------------------------------------
   const keys = {};
-  let state = 'title'; // title | playing | won | caught
+  let state = 'title'; // title | playing | won | caught | cutscene
   let p = null;
   let guards = [];
   let suspicion = 0;
@@ -124,6 +128,8 @@
   let jumpQueued = false;
   let jumpTimer = 0; // remaining buffer time for a queued jump
   let elapsed = 0;
+  let checkpoint = -1; // index of the last checkpoint reached on this level (-1 = none)
+  let cpToast = 0; // seconds left to show the "CHECKPOINT SAVED" banner
 
   function makeGuard(minX, maxX, speed) {
     return { cx: minX, minX, maxX, speed, dir: 1, pause: 0, t: 0, seen: false };
@@ -160,9 +166,17 @@
     overlay.hidden = false;
   }
 
-  // Begin or restart the current level.
-  function start() {
+  // Begin or restart the current level. With fromCheckpoint, the spy respawns at
+  // the last checkpoint reached (guards and detection reset); otherwise the level
+  // restarts from the beginning and checkpoint progress is cleared.
+  function start(fromCheckpoint = false) {
+    if (!fromCheckpoint) checkpoint = -1;
     resetWorld();
+    cpToast = 0;
+    if (checkpoint >= 0) {
+      p.x = LEVEL.checkpoints[checkpoint] - PW / 2;
+      cam = clamp(p.x + PW / 2 - VIEW_W / 2, 0, WORLD_W - VIEW_W);
+    }
     state = 'playing';
     overlay.hidden = true;
   }
@@ -234,10 +248,16 @@
   // ---- Outcomes -----------------------------------------------------------
   function caught(reason) {
     state = 'caught';
-    showOverlay('BUSTED', `${reason}\n\nPress R or ENTER to try again.`);
+    const retry =
+      checkpoint >= 0
+        ? 'Press R or ENTER to retry from your last checkpoint.\nPress SHIFT+R to restart the level.'
+        : 'Press R or ENTER to try again.';
+    showOverlay('BUSTED', `${reason}\n\n${retry}`);
   }
 
   function won() {
+    // Finishing a level that has a follow-up mission plays the cutaway first.
+    if (levelIndex < LEVELS.length - 1) return startCutscene();
     state = 'won';
     showOverlay(LEVEL.winTitle, LEVEL.winText);
   }
@@ -245,6 +265,7 @@
   // ---- Update -------------------------------------------------------------
   function update(dt) {
     elapsed += dt;
+    if (cpToast > 0) cpToast -= dt;
 
     if (p.onGround) updateCrouch(!!keys.ArrowDown);
 
@@ -343,6 +364,15 @@
     }
     for (const l of LASERS) {
       if (overlaps(pr, l)) return caught('You tripped a laser.');
+    }
+    // Checkpoints save automatically when the spy walks past them.
+    const cps = LEVEL.checkpoints;
+    const pcx = p.x + PW / 2;
+    for (let i = checkpoint + 1; i < cps.length; i++) {
+      if (pcx >= cps[i]) {
+        checkpoint = i;
+        cpToast = 2;
+      }
     }
     if (overlaps(pr, TARGET)) return won();
 
@@ -604,6 +634,10 @@
         ctx.fillRect(s.x, s.y + s.h - 6, s.w, 6);
       } else if (s.kind === 'stone') {
         drawStoneBlock(s);
+      } else if (s.kind === 'bench') {
+        drawParkBench(s);
+      } else if (s.kind === 'phonebox') {
+        drawPhoneBox(s);
       } else if (s.kind === 'awning') {
         drawAwning(s);
       } else if (s.kind === 'plinth') {
@@ -618,6 +652,49 @@
       }
     }
 
+    drawCheckpoints();
+  }
+
+  // Checkpoint markers: a post with a flag. Grey and limp until reached, then a
+  // waving gold flag with a soft glow. Scenery only; they never block movement.
+  function drawCheckpoints() {
+    LEVEL.checkpoints.forEach((x, i) => {
+      const on = i <= checkpoint;
+      ctx.save();
+      ctx.translate(x, FLOOR_Y);
+      // Base plate and post
+      ctx.fillStyle = on ? '#8a6d1f' : '#3a4152';
+      ctx.fillRect(-9, -3, 18, 3);
+      ctx.fillStyle = on ? '#c9a227' : '#59627a';
+      ctx.fillRect(-1.5, -54, 3, 52);
+      ctx.beginPath();
+      ctx.arc(0, -56, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Flag
+      const wave = on ? Math.sin(elapsed * 6 + i) * 2.5 : 0;
+      if (on) {
+        ctx.shadowColor = 'rgba(255,210,90,0.9)';
+        ctx.shadowBlur = 10;
+      }
+      ctx.fillStyle = on ? '#f0c53a' : '#6d7690';
+      ctx.beginPath();
+      ctx.moveTo(1.5, -52);
+      ctx.quadraticCurveTo(12, -52 + wave, 24, -47 + wave * 1.4);
+      ctx.lineTo(24, -35 + wave * 1.4);
+      ctx.quadraticCurveTo(12, -40 + wave, 1.5, -38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      if (on) {
+        // Little crown mark on the flag
+        ctx.fillStyle = '#8a6d1f';
+        ctx.fillRect(9, -43 + wave * 0.8, 9, 3);
+        ctx.fillRect(9, -46 + wave * 0.8, 2, 3);
+        ctx.fillRect(13, -47 + wave * 0.8, 2, 4);
+        ctx.fillRect(16, -46 + wave * 0.8, 2, 3);
+      }
+      ctx.restore();
+    });
   }
 
   function drawLasers() {
@@ -813,6 +890,101 @@
     ctx.fillRect(s.x, s.y + s.h - 14, s.w, 14);
   }
 
+  // Park bench, front view: wooden-slat backrest and seat, black cast-iron
+  // frame with armrests and legs. Drawn inside the obstacle's own box so it
+  // matches the hitbox exactly.
+  function drawParkBench(s) {
+    const x = s.x, y = s.y, w = s.w, h = s.h;
+    const WOOD = '#9a6a38', WOOD_LIGHT = '#b98550', WOOD_DARK = '#6b4523', IRON = '#23262e';
+    // Shadow on the ground and in the gap under the seat
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillRect(x + 8, y + 30, w - 16, h - 30);
+    // Iron backrest posts, running down into the seat
+    ctx.fillStyle = IRON;
+    ctx.fillRect(x + 4, y, 4, 28);
+    ctx.fillRect(x + w - 8, y, 4, 28);
+    // Backrest slats
+    const slat = (sx, sy, sw, sh) => {
+      ctx.fillStyle = WOOD;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.fillStyle = WOOD_LIGHT;
+      ctx.fillRect(sx, sy, sw, 2);
+      ctx.fillStyle = WOOD_DARK;
+      ctx.fillRect(sx, sy + sh - 1, sw, 1);
+    };
+    slat(x + 2, y + 1, w - 4, 6);
+    slat(x + 2, y + 9, w - 4, 6);
+    // Iron armrests with a small upright
+    ctx.fillStyle = IRON;
+    ctx.fillRect(x, y + 17, 9, 3);
+    ctx.fillRect(x + w - 9, y + 17, 9, 3);
+    ctx.fillRect(x + 1, y + 17, 3, 12);
+    ctx.fillRect(x + w - 4, y + 17, 3, 12);
+    // Seat slats
+    slat(x + 1, y + 22, w - 2, 5);
+    slat(x + 1, y + 27, w - 2, 5);
+    // Iron legs with little curled feet
+    ctx.fillStyle = IRON;
+    ctx.fillRect(x + 6, y + 32, 4, h - 32);
+    ctx.fillRect(x + w - 10, y + 32, 4, h - 32);
+    ctx.fillRect(x + 3, y + h - 3, 10, 3);
+    ctx.fillRect(x + w - 13, y + h - 3, 10, 3);
+  }
+
+  // Classic red London telephone box: domed cap, cream "TELEPHONE" sign panel,
+  // a grid of glass panes in a red frame, and a solid red base.
+  function drawPhoneBox(s) {
+    const x = s.x, y = s.y, w = s.w, h = s.h;
+    const RED = '#c8202a', DARK_RED = '#8e141c', GLASS = '#f6e7a8';
+    // Body
+    ctx.fillStyle = RED;
+    ctx.fillRect(x, y, w, h);
+    // Cap, slightly wider than the body, with a gentle dome line
+    ctx.fillStyle = DARK_RED;
+    ctx.fillRect(x - 3, y, w + 6, 6);
+    ctx.fillStyle = RED;
+    ctx.beginPath();
+    ctx.moveTo(x - 1, y + 6);
+    ctx.quadraticCurveTo(x + w / 2, y - 1, x + w + 1, y + 6);
+    ctx.closePath();
+    ctx.fill();
+    // Sign panel with a tiny gold crown mark
+    ctx.fillStyle = '#f2ead3';
+    ctx.fillRect(x + 4, y + 9, w - 8, 10);
+    ctx.fillStyle = '#d4a017';
+    ctx.fillRect(x + w / 2 - 5, y + 13, 10, 3);
+    ctx.fillRect(x + w / 2 - 5, y + 11, 2, 2);
+    ctx.fillRect(x + w / 2 - 1, y + 10, 2, 3);
+    ctx.fillRect(x + w / 2 + 3, y + 11, 2, 2);
+    // Glass panes: 3 columns x 4 rows, lit from inside
+    const gx = x + 4, gy = y + 23, gw = w - 8;
+    const gh = h - 23 - 14;
+    const cols = 3, rows = 4, gap = 2;
+    const pw = (gw - gap * (cols - 1)) / cols;
+    const ph = (gh - gap * (rows - 1)) / rows;
+    ctx.fillStyle = GLASS;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillRect(gx + c * (pw + gap), gy + r * (ph + gap), pw, ph);
+      }
+    }
+    // Soft glass sheen
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(gx, gy, pw, gh);
+    // Door handle bar
+    ctx.fillStyle = '#d4a017';
+    ctx.fillRect(x + w - 6, y + h / 2, 2, 8);
+    // Solid base panel and dark plinth
+    ctx.fillStyle = DARK_RED;
+    ctx.fillRect(x + 4, y + h - 12, w - 8, 2);
+    ctx.fillStyle = '#2a2d36';
+    ctx.fillRect(x - 2, y + h - 4, w + 4, 4);
+    // Outline
+    ctx.strokeStyle = DARK_RED;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  }
+
   // Stone plinth that the pug sits on.
   function drawPlinth(s) {
     ctx.fillStyle = '#b8b2a4';
@@ -837,53 +1009,178 @@
     ctx.stroke();
   }
 
-  // Level 2 target: a pug modelled on the reference illustration (tan body,
-  // brown mask with eyes set into it, floppy dark ears, curled tail).
-  // Shapes are laid out in reference units and mapped onto the plinth.
+  // Level 2 target: a flat-style pug (cream body, brown mask with a Y-shaped
+  // muzzle, dark floppy ears, tan far legs and shading, curled tail).
+  // Shapes are laid out in reference-image units (about 600 x 570) and scaled
+  // down onto the plinth. The pug faces left.
+  function pugBlob(pts) {
+    // Closed smooth curve through the points (Catmull-Rom -> Bezier).
+    const n = pts.length;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      ctx.bezierCurveTo(
+        p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+        p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
+        p2[0], p2[1]
+      );
+    }
+    ctx.closePath();
+  }
+
   function drawPug() {
     const cx = TARGET.x + 20;
     const base = TARGET.y + TARGET.h;
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3);
-    const wag = Math.sin(elapsed * 6) * 0.25;
+    const wag = Math.sin(elapsed * 6) * 0.12;
+    const CREAM = '#f4dcbc', TAN = '#d0ae85', BROWN = '#685144', DARK = '#3a2a22';
+    const S = 0.07;
     ctx.save();
-    // Mirror horizontally around the pug's center so it faces the other way.
-    ctx.translate(cx, 0);
-    ctx.scale(-1, 1);
-    ctx.translate(-cx, 0);
+    ctx.translate(cx, base);
+    ctx.scale(S, S);
+    ctx.translate(-536, -822);
     ctx.shadowColor = 'rgba(255,200,90,0.9)';
     ctx.shadowBlur = 12 + 8 * pulse;
-    // Curly tail.
-    ctx.strokeStyle = '#8c6a3c';
-    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Far legs (tan).
+    ctx.fillStyle = TAN;
+    pugBlob([[350, 650], [437, 716], [430, 760], [405, 792], [370, 798], [350, 785], [362, 755], [362, 715]]);
+    ctx.fill();
+    pugBlob([[645, 712], [708, 682], [722, 706], [708, 750], [690, 775], [650, 780], [633, 764], [648, 738]]);
+    ctx.fill();
+
+    // Curled tail (wags a little).
+    ctx.save();
+    ctx.translate(800, 530);
+    ctx.rotate(wag);
+    ctx.translate(-800, -530);
+    ctx.fillStyle = CREAM;
     ctx.beginPath();
-    ctx.arc(cx - 15, base - 16, 5, Math.PI * 0.2 + wag, Math.PI * 1.6 + wag);
+    ctx.arc(782, 472, 54, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = TAN;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(768, 478, 22, Math.PI * 0.9, Math.PI * 2.4);
     ctx.stroke();
-    // Body and legs.
-    ctx.fillStyle = '#c99a5b';
-    ctx.beginPath();
-    ctx.ellipse(cx - 2, base - 12, 15, 10, 0, 0, Math.PI * 2);
+    ctx.restore();
+
+    // Body and near legs (cream).
+    ctx.fillStyle = CREAM;
+    pugBlob([
+      [326, 540], [350, 650], [437, 716], [505, 728], [504, 770], [488, 795], [492, 815], [530, 822],
+      [565, 805], [585, 727], [645, 712], [708, 682], [740, 725], [752, 750], [742, 785], [760, 799],
+      [795, 797], [818, 770], [823, 700], [814, 655], [816, 590], [803, 535], [780, 480], [720, 465],
+      [650, 462], [620, 500], [560, 545]
+    ]);
     ctx.fill();
-    ctx.fillStyle = '#b07f45';
-    ctx.fillRect(cx - 10, base - 6, 4, 6);
-    ctx.fillRect(cx + 4, base - 6, 4, 6);
-    // Head, floppy ear, and the black pug mask.
-    ctx.fillStyle = '#d4a666';
-    ctx.beginPath();
-    ctx.arc(cx + 12, base - 20, 9, 0, Math.PI * 2);
+
+    // Tan collar shading under the head and down the shoulder.
+    ctx.fillStyle = TAN;
+    pugBlob([
+      [326, 538], [380, 570], [460, 590], [545, 572], [605, 525], [627, 455], [650, 465],
+      [662, 505], [656, 545], [647, 550], [646, 515], [634, 472], [610, 530], [555, 575], [460, 594], [380, 578]
+    ]);
     ctx.fill();
-    ctx.fillStyle = '#2b2118';
-    ctx.beginPath();
-    ctx.ellipse(cx + 7, base - 27, 3, 5, -0.4, 0, Math.PI * 2);
+
+    // Head.
+    ctx.fillStyle = CREAM;
+    pugBlob([
+      [360, 268], [450, 250], [547, 270], [590, 330], [627, 410], [627, 470], [600, 525],
+      [545, 558], [460, 572], [390, 548], [326, 540], [285, 480], [282, 420], [310, 360], [335, 300]
+    ]);
     ctx.fill();
-    ctx.fillStyle = '#231a14';
-    ctx.beginPath();
-    ctx.arc(cx + 17, base - 17, 5, 0, Math.PI * 2);
+
+    // Ears (dark brown).
+    ctx.fillStyle = BROWN;
+    pugBlob([[355, 270], [320, 275], [262, 300], [237, 320], [240, 350], [262, 410], [272, 414], [292, 398], [320, 355], [335, 305]]);
     ctx.fill();
-    ctx.fillStyle = '#0c0a08';
-    ctx.beginPath();
-    ctx.arc(cx + 14, base - 21, 1.6, 0, Math.PI * 2);
-    ctx.arc(cx + 19, base - 21, 1.6, 0, Math.PI * 2);
+    pugBlob([[550, 270], [575, 263], [605, 278], [665, 303], [672, 325], [665, 352], [645, 410], [636, 413], [612, 395], [590, 352], [572, 300]]);
     ctx.fill();
+
+    // Brows (tan).
+    ctx.strokeStyle = TAN;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(366, 325);
+    ctx.quadraticCurveTo(395, 305, 425, 320);
+    ctx.quadraticCurveTo(442, 338, 437, 372);
+    ctx.moveTo(540, 325);
+    ctx.quadraticCurveTo(500, 312, 480, 332);
+    ctx.quadraticCurveTo(465, 348, 468, 372);
+    ctx.stroke();
+
+    // Mask (brown).
+    ctx.fillStyle = BROWN;
+    pugBlob([
+      [372, 357], [335, 375], [314, 410], [330, 450], [348, 460], [338, 490], [340, 520], [372, 538],
+      [400, 536], [450, 552], [512, 538], [545, 538], [568, 512], [568, 480], [556, 458], [585, 440],
+      [591, 400], [565, 365], [528, 355], [505, 368], [502, 405], [480, 396], [450, 391], [420, 396],
+      [402, 405], [402, 372], [390, 357]
+    ]);
+    ctx.fill();
+
+    // Eyes, nose and Y-shaped muzzle (dark).
+    ctx.fillStyle = DARK;
+    ctx.beginPath();
+    ctx.arc(355, 407, 21, 0, Math.PI * 2);
+    ctx.arc(549, 408, 21, 0, Math.PI * 2);
+    ctx.fill();
+    pugBlob([[420, 416], [440, 404], [475, 406], [487, 420], [470, 438], [446, 452], [432, 440]]);
+    ctx.fill();
+    ctx.strokeStyle = DARK;
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.moveTo(446, 448);
+    ctx.lineTo(444, 472);
+    ctx.quadraticCurveTo(418, 490, 392, 524);
+    ctx.moveTo(462, 466);
+    ctx.quadraticCurveTo(488, 486, 514, 524);
+    ctx.stroke();
+
+    // Gold crown, perched on top of the head between the ears.
+    ctx.save();
+    ctx.translate(455, 266);
+    ctx.rotate(-0.07);
+    ctx.translate(-455, -266);
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = '#f5c518';
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(380, 270);
+    ctx.lineTo(372, 175);
+    ctx.lineTo(417, 218);
+    ctx.lineTo(455, 155);
+    ctx.lineTo(493, 218);
+    ctx.lineTo(538, 175);
+    ctx.lineTo(530, 270);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Darker band along the base.
+    ctx.fillStyle = '#d9a40f';
+    ctx.fillRect(380, 238, 150, 32);
+    ctx.strokeRect(380, 238, 150, 32);
+    // Tips and a ruby on the band.
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath();
+    ctx.moveTo(385, 172);
+    ctx.arc(372, 172, 13, 0, Math.PI * 2);
+    ctx.moveTo(469, 152);
+    ctx.arc(455, 152, 14, 0, Math.PI * 2);
+    ctx.moveTo(551, 172);
+    ctx.arc(538, 172, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d6263b';
+    ctx.beginPath();
+    ctx.arc(455, 254, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     ctx.restore();
   }
 
@@ -907,8 +1204,99 @@
     ctx.fill();
   }
 
+  // Level 2 guard: a Buckingham Palace Foot Guard. Scarlet tunic, white
+  // crossbelts, dark trousers, tall black bearskin with a white plume, and a
+  // rifle held at his side. Same footprint as the standard guard.
+  function drawPalaceGuard(g, sw) {
+    ctx.save();
+    ctx.translate(g.cx, FLOOR_Y);
+    ctx.scale(g.dir, 1);
+    // Trousers and black boots
+    ctx.fillStyle = '#232a3d';
+    ctx.fillRect(-6 + sw, -24, 5, 21);
+    ctx.fillRect(1 - sw, -24, 5, 21);
+    ctx.fillStyle = '#0b0b0d';
+    ctx.fillRect(-7 + sw, -4, 7, 4);
+    ctx.fillRect(1 - sw, -4, 8, 4);
+    // Scarlet tunic
+    ctx.fillStyle = LEVEL.guardShirt;
+    ctx.fillRect(-9, -50, 18, 28);
+    // White crossbelts
+    ctx.strokeStyle = '#f2efe6';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-8, -49);
+    ctx.lineTo(8, -27);
+    ctx.moveTo(8, -49);
+    ctx.lineTo(-8, -27);
+    ctx.stroke();
+    // Black belt with gold buckle
+    ctx.fillStyle = '#111';
+    ctx.fillRect(-9, -26, 18, 3);
+    ctx.fillStyle = '#e0b52a';
+    ctx.fillRect(-2, -26, 4, 3);
+    // Gold buttons down the front, and white collar
+    ctx.beginPath();
+    ctx.arc(0, -46, 1, 0, Math.PI * 2);
+    ctx.arc(0, -41, 1, 0, Math.PI * 2);
+    ctx.arc(0, -36, 1, 0, Math.PI * 2);
+    ctx.fill();
+    // Rifle held upright at the front (steel barrel, wooden stock)
+    ctx.fillStyle = '#6b4a2b';
+    ctx.fillRect(13, -34, 4, 16);
+    ctx.fillStyle = '#2b2f36';
+    ctx.fillRect(14, -66, 2, 33);
+    ctx.fillStyle = '#b9bec7';
+    ctx.fillRect(14.5, -71, 1, 6);
+    // Arm and white glove gripping the rifle
+    ctx.fillStyle = LEVEL.guardShirt;
+    ctx.fillRect(5, -47, 9, 5);
+    ctx.fillStyle = '#f2efe6';
+    ctx.fillRect(12, -48, 5, 6);
+    // Head
+    ctx.fillStyle = '#e0b08a';
+    ctx.beginPath();
+    ctx.arc(0, -57, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#15171c';
+    ctx.fillRect(3, -58, 2, 2); // eye
+    // Chin strap
+    ctx.strokeStyle = '#c9a227';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-6, -62);
+    ctx.lineTo(-5, -53);
+    ctx.lineTo(5, -52);
+    ctx.stroke();
+    // Tall black bearskin hat
+    ctx.fillStyle = '#17171b';
+    ctx.beginPath();
+    ctx.moveTo(-9, -61);
+    ctx.quadraticCurveTo(-12, -72, -8, -83);
+    ctx.quadraticCurveTo(0, -88, 8, -83);
+    ctx.quadraticCurveTo(12, -72, 9, -61);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#34343c'; // fur highlights
+    ctx.fillRect(-5, -80, 2, 12);
+    ctx.fillRect(1, -82, 2, 14);
+    ctx.fillRect(6, -78, 1.5, 10);
+    // White plume on the side of the hat
+    ctx.fillStyle = '#f7f5ee';
+    ctx.fillRect(-9, -76, 4, 9);
+    ctx.restore();
+
+    if (g.seen) {
+      ctx.fillStyle = '#ff3b3b';
+      ctx.font = 'bold 20px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', g.cx, FLOOR_Y - 96);
+    }
+  }
+
   function drawGuard(g) {
     const sw = g.pause <= 0 ? Math.sin(g.t * 9) * 4 : 0;
+    if (LEVEL.target === 'pug') return drawPalaceGuard(g, sw);
     ctx.save();
     ctx.translate(g.cx, FLOOR_Y);
     ctx.scale(g.dir, 1);
@@ -1043,6 +1431,998 @@
     ctx.restore();
   }
 
+  // ---- Cutscene: after Level 1 --------------------------------------------
+  // A short non-interactive cutaway: the spy pockets the jewel, gets a phone call
+  // from his chief ("steal the royal pug in London"), boards a plane, and flies to
+  // London. Enter / Space / Esc skips it. Everything is drawn with canvas shapes
+  // and driven by one timer (cutT), so there are no extra assets to load.
+  const CUT_TITLE = 2.0; // "JEWEL SECURED" card
+  const CUT_A = 14.0; // street: jewel + phone call
+  const CUT_B = 7.0; // airport: boarding the plane
+  const CUT_C = 5.5; // flight to London + title card
+  const CUT_TOTAL = CUT_TITLE + CUT_A + CUT_B + CUT_C;
+  const BAR = 40; // letterbox bar height
+  let cutT = 0;
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const prog = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const smooth = (t) => t * t * (3 - 2 * t);
+
+  function startCutscene() {
+    state = 'cutscene';
+    cutT = 0;
+    overlay.hidden = true;
+  }
+
+  // Finish (or skip) the cutscene and begin the next level.
+  function endCutscene() {
+    nextLevel();
+  }
+
+  function updateCutscene(dt) {
+    cutT += dt;
+    if (cutT >= CUT_TOTAL) endCutscene();
+  }
+
+  // Dialogue for the phone call (times are seconds into the street scene).
+  const CUT_DIALOG = [
+    { who: 'CHIEF', t0: 5.9, t1: 8.4, lines: ['Agent King. Splendid work', 'with the jewel.'] },
+    { who: 'CHIEF', t0: 8.4, t1: 11.4, lines: ['Your next mission: steal', 'the royal pug in London.'] },
+    { who: 'KING', t0: 11.4, t1: 14.0, lines: ['A pug?', '...Consider it done.'] },
+  ];
+
+  function roundRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Speech bubble with a typewriter effect: `shown` is how many characters to reveal.
+  function drawBubble(cx, cy, lines, label, labelColor, shown, tipX, tipY) {
+    ctx.save();
+    ctx.font = 'bold 19px monospace';
+    const lh = 26;
+    let tw = 0;
+    for (const l of lines) tw = Math.max(tw, ctx.measureText(l).width);
+    const w = tw + 40;
+    const h = lines.length * lh + 44;
+    const x = cx - w / 2;
+    const y = cy - h / 2;
+    const bx = clamp(tipX, x + 26, x + w - 26);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#15171c';
+    ctx.fillStyle = '#f6f1e3';
+    // Tail first, then the box over its base so the join is clean.
+    ctx.beginPath();
+    ctx.moveTo(bx - 11, y + h - 2);
+    ctx.lineTo(tipX, tipY);
+    ctx.lineTo(bx + 11, y + h - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    roundRectPath(x, y, w, h, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f6f1e3';
+    ctx.fillRect(bx - 9, y + h - 3, 18, 5);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = labelColor;
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(label, x + 20, y + 22);
+    ctx.fillStyle = '#15171c';
+    ctx.font = 'bold 19px monospace';
+    let left = shown;
+    lines.forEach((l, i) => {
+      ctx.fillText(l.slice(0, Math.max(0, left)), x + 20, y + 30 + (i + 1) * lh - 6);
+      left -= l.length;
+    });
+    ctx.restore();
+  }
+
+  // Small version of the jewel, centred on (x, y).
+  function drawMiniGem(x, y, s, glow) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.shadowColor = 'rgba(255,90,180,0.95)';
+    ctx.shadowBlur = 16 * glow;
+    ctx.fillStyle = '#ff4fa3';
+    ctx.beginPath();
+    ctx.moveTo(-12, -16);
+    ctx.lineTo(12, -16);
+    ctx.lineTo(24, -4);
+    ctx.lineTo(0, 16);
+    ctx.lineTo(-24, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffc2e2';
+    ctx.beginPath();
+    ctx.moveTo(-12, -16);
+    ctx.lineTo(12, -16);
+    ctx.lineTo(0, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c2246f';
+    ctx.beginPath();
+    ctx.moveTo(-24, -4);
+    ctx.lineTo(0, -4);
+    ctx.lineTo(0, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e0408f';
+    ctx.beginPath();
+    ctx.moveTo(24, -4);
+    ctx.lineTo(0, -4);
+    ctx.lineTo(0, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A two-segment arm: jacket-coloured sleeve with a hand at the end.
+  function cutLimb(pts) {
+    ctx.save();
+    ctx.strokeStyle = '#1b1d24';
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+    const h = pts[pts.length - 1];
+    ctx.fillStyle = '#e0b08a';
+    ctx.beginPath();
+    ctx.arc(h[0], h[1], 2.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCutPhone(x, y, w, h, lit) {
+    ctx.save();
+    ctx.fillStyle = '#20232c';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#5c6478';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x, y, w, h);
+    if (lit) {
+      ctx.shadowColor = 'rgba(150,215,255,0.95)';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#9bd4ff';
+      ctx.fillRect(x + 0.8, y + 1, w - 1.6, h * 0.45);
+    }
+    ctx.restore();
+  }
+
+  // The spy for cutscenes: same look as in the game, scaled up, with arm poses.
+  //   o.x, o.y (feet), o.s (scale), o.f (facing 1 / -1), o.step (walk phase, 0 = standing)
+  //   o.armF: 'down' | 'jewel' | 'chest' | 'ring' | 'phone' | 'wave'
+  //   o.armB: 'down' | 'case'      o.gem: [x, y, scale] | null      o.a: animation time
+  function drawCutSpy(o) {
+    const sw = o.step ? Math.sin(o.step) * 6 : 0;
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.scale(o.s * o.f, o.s);
+    if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+
+    // Trousers and shoes
+    ctx.fillStyle = '#16161c';
+    ctx.fillRect(-7 + sw * 0.6, -22, 6, 22);
+    ctx.fillRect(1 - sw * 0.6, -22, 6, 22);
+    ctx.fillStyle = '#0b0b0d';
+    ctx.fillRect(-8 + sw * 0.6, -3, 9, 3);
+    ctx.fillRect(0 - sw * 0.6, -3, 9, 3);
+
+    // Back arm (with a briefcase when travelling)
+    if (o.armB === 'case') {
+      const cx = -11 - sw * 0.3;
+      cutLimb([[-9, -43], [cx, -33], [cx, -22]]);
+      ctx.strokeStyle = '#2a1c10';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 3, -21);
+      ctx.lineTo(cx - 3, -24);
+      ctx.lineTo(cx + 3, -24);
+      ctx.lineTo(cx + 3, -21);
+      ctx.stroke();
+      ctx.fillStyle = '#6b4a2b';
+      ctx.fillRect(cx - 8, -21, 16, 11);
+      ctx.fillStyle = '#4a321c';
+      ctx.fillRect(cx - 8, -17, 16, 1.5);
+      ctx.fillStyle = '#d4a017';
+      ctx.fillRect(cx - 1.5, -18, 3, 2.5);
+    } else {
+      cutLimb([[-9, -43], [-11 - sw * 0.8, -33], [-12 - sw * 0.8, -22]]);
+    }
+
+    // Jacket, shirt, lapels
+    ctx.fillStyle = '#1b1d24';
+    ctx.fillRect(-10, -46, 20, 26);
+    ctx.fillStyle = '#f4f4f0';
+    ctx.beginPath();
+    ctx.moveTo(-3, -46);
+    ctx.lineTo(3, -46);
+    ctx.lineTo(0, -30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#0e0f13';
+    ctx.beginPath();
+    ctx.moveTo(-10, -46);
+    ctx.lineTo(-3, -46);
+    ctx.lineTo(-5, -24);
+    ctx.lineTo(-10, -26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(10, -46);
+    ctx.lineTo(3, -46);
+    ctx.lineTo(5, -24);
+    ctx.lineTo(10, -26);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bowtie
+    ctx.fillStyle = '#c4161c';
+    ctx.beginPath();
+    ctx.moveTo(0, -44);
+    ctx.lineTo(-6, -48);
+    ctx.lineTo(-6, -40);
+    ctx.closePath();
+    ctx.moveTo(0, -44);
+    ctx.lineTo(6, -48);
+    ctx.lineTo(6, -40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#8a0d12';
+    ctx.beginPath();
+    ctx.arc(0, -44, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front arm
+    let phone = null;
+    const fx = o.step ? sw * 0.8 : 0;
+    const shake = o.armF === 'ring' ? Math.sin((o.a || 0) * 55) * 0.9 : 0;
+    switch (o.armF) {
+      case 'jewel':
+        cutLimb([[9, -43], [19, -36], [26, -46]]);
+        break;
+      case 'chest':
+        cutLimb([[9, -43], [15, -34], [9, -37]]);
+        break;
+      case 'ring':
+        cutLimb([[9, -43], [16, -35], [20 + shake, -40]]);
+        phone = [18 + shake, -49, 5, 9, true];
+        break;
+      case 'phone':
+        cutLimb([[9, -43], [16, -36], [3, -51]]);
+        phone = [0.5, -61, 4.5, 11, false];
+        break;
+      case 'wave': {
+        const wv = Math.sin((o.a || 0) * 9) * 4;
+        cutLimb([[9, -43], [18, -47], [21 + wv, -61]]);
+        break;
+      }
+      default:
+        cutLimb([[9 + fx, -43], [10 + fx, -33], [10 + fx, -22]]);
+    }
+
+    // Neck, head, slicked hair, eye
+    ctx.fillStyle = '#e0b08a';
+    ctx.fillRect(-3, -50, 6, 4);
+    ctx.beginPath();
+    ctx.arc(0, -57, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0c0c0e';
+    ctx.beginPath();
+    ctx.arc(0, -58, 8.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-8.5, -58, 17, 2);
+    ctx.fillRect(3, -58, 2, 2);
+
+    if (phone) drawCutPhone(phone[0], phone[1], phone[2], phone[3], phone[4]);
+    if (o.gem) {
+      drawMiniGem(o.gem[0], o.gem[1], o.gem[2], 1);
+      if (o.gem[2] > 0.3) {
+        const tw = 0.5 + 0.5 * Math.sin((o.a || 0) * 9);
+        const sx = o.gem[0] + 9;
+        const sy = o.gem[1] - 8;
+        const arm = 2 + 4 * tw;
+        ctx.strokeStyle = `rgba(255,255,255,${0.5 + 0.5 * tw})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx - arm, sy);
+        ctx.lineTo(sx + arm, sy);
+        ctx.moveTo(sx, sy - arm);
+        ctx.lineTo(sx, sy + arm);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Polaroid of the target that pops up during the call. k = 0..1 pop-in.
+  function drawPugPolaroid(cx, cy, k) {
+    if (k <= 0) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(0.1 + (1 - k) * 0.6);
+    ctx.scale(k, k);
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#f4efe2';
+    ctx.fillRect(-64, -80, 128, 156);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#1c2746';
+    ctx.fillRect(-56, -72, 112, 108);
+    // Pug face
+    const BROWN = '#685144', CREAM = '#f4dcbc', DARK = '#3a2a22';
+    ctx.fillStyle = BROWN;
+    ctx.beginPath();
+    ctx.ellipse(-28, -26, 9, 16, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(28, -26, 9, 16, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = CREAM;
+    ctx.beginPath();
+    ctx.arc(0, -14, 27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = BROWN;
+    ctx.beginPath();
+    ctx.ellipse(0, -5, 18, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = DARK;
+    ctx.beginPath();
+    ctx.arc(-9, -10, 3.6, 0, Math.PI * 2);
+    ctx.arc(9, -10, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 6.5, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = DARK;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.lineTo(0, 6);
+    ctx.quadraticCurveTo(-5, 10, -9, 13);
+    ctx.moveTo(0, 6);
+    ctx.quadraticCurveTo(5, 10, 9, 13);
+    ctx.stroke();
+    // Gold crown
+    ctx.fillStyle = '#f5c518';
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-12, -37);
+    ctx.lineTo(-13, -50);
+    ctx.lineTo(-6, -44);
+    ctx.lineTo(0, -53);
+    ctx.lineTo(6, -44);
+    ctx.lineTo(13, -50);
+    ctx.lineTo(12, -37);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Caption and stamp
+    ctx.fillStyle = '#15171c';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ROYAL PUG', 0, 60);
+    ctx.save();
+    ctx.translate(0, 14);
+    ctx.rotate(-0.28);
+    ctx.strokeStyle = '#d8232e';
+    ctx.fillStyle = '#d8232e';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-36, -11, 72, 22);
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText('TARGET', 0, 5);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // ---- Scene A: the street, the jewel, the phone call ----
+  function drawCutStreet(a) {
+    const GY = 450;
+    const sky = ctx.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#04070f');
+    sky.addColorStop(1, '#1a2442');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 50; i++) {
+      ctx.globalAlpha = 0.3 + 0.4 * Math.abs(Math.sin(a * 1.4 + i));
+      ctx.fillRect((i * 173) % W, (i * 97) % 240, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f3eedb';
+    ctx.beginPath();
+    ctx.arc(830, 95, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Skyline with lit windows.
+    const BLD = [[0, 90, 170], [95, 70, 230], [170, 110, 150], [285, 60, 260], [350, 90, 190],
+      [445, 120, 140], [570, 70, 240], [645, 100, 175], [750, 80, 215], [835, 125, 160]];
+    BLD.forEach(([x, w, h], i) => {
+      ctx.fillStyle = i % 2 ? '#0a0f1d' : '#0d1424';
+      ctx.fillRect(x, 400 - h, w, h);
+      ctx.fillStyle = 'rgba(255,208,110,0.75)';
+      for (let wy = 400 - h + 14; wy < 384; wy += 22) {
+        for (let wx = x + 10; wx < x + w - 12; wx += 18) {
+          if ((wx * 7 + wy * 3 + i * 11) % 5 < 2) ctx.fillRect(wx, wy, 8, 11);
+        }
+      }
+    });
+
+    // Pavement and road.
+    ctx.fillStyle = '#232a3c';
+    ctx.fillRect(0, 400, W, H - 400);
+    ctx.fillStyle = '#2e3650';
+    ctx.fillRect(0, 400, W, 6);
+    ctx.fillStyle = '#161a26';
+    ctx.fillRect(0, GY + 28, W, H - GY - 28);
+    ctx.fillStyle = '#6b5d2a';
+    for (let x = 20; x < W; x += 90) ctx.fillRect(x, GY + 52, 46, 4);
+
+    // Manhole the spy climbed out of, with steam.
+    ctx.fillStyle = '#10131c';
+    ctx.strokeStyle = '#3b4358';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(130, GY + 10, 36, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    for (let k = 0; k < 4; k++) {
+      const ph = (a * 0.5 + k * 0.25) % 1;
+      ctx.fillStyle = `rgba(190,200,220,${0.16 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(130 + Math.sin(ph * 6 + k) * 8, GY + 4 - ph * 70, 8 + ph * 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Street lamp with a glow.
+    ctx.fillStyle = '#2b3144';
+    ctx.fillRect(738, 210, 5, GY - 210 + 8);
+    ctx.fillRect(698, 206, 44, 5);
+    ctx.fillRect(688, 208, 26, 8);
+    const glow = ctx.createRadialGradient(701, 220, 4, 701, 220, 200);
+    glow.addColorStop(0, 'rgba(255,225,150,0.38)');
+    glow.addColorStop(1, 'rgba(255,225,150,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(480, 20, 440, 460);
+    ctx.fillStyle = 'rgba(255,225,150,0.07)';
+    ctx.beginPath();
+    ctx.moveTo(692, 216);
+    ctx.lineTo(610, GY + 30);
+    ctx.lineTo(790, GY + 30);
+    ctx.closePath();
+    ctx.fill();
+
+    // The spy.
+    const S = 2;
+    const x = lerp(-70, 330, smooth(prog(a, 0, 2.0)));
+    const o = { x, y: GY, s: S, f: 1, step: 0, armF: 'down', armB: 'down', gem: null, a };
+    if (a < 2.0) o.step = a * 12;
+    if (a >= 2.0 && a < 3.4) {
+      o.armF = 'jewel';
+      o.gem = [27, -54, 0.45];
+    } else if (a >= 3.4 && a < 4.0) {
+      const k = prog(a, 3.4, 4.0);
+      o.armF = 'chest';
+      o.gem = [lerp(27, 10, k), lerp(-54, -38, k), lerp(0.45, 0.05, k)];
+    } else if (a >= 4.4 && a < 5.6) {
+      o.armF = 'ring';
+    } else if (a >= 5.6 && a < 13.4) {
+      o.armF = 'phone';
+    }
+    drawCutSpy(o);
+
+    // Ringing: sound waves and text.
+    if (a >= 4.4 && a < 5.6) {
+      const px = x + 38;
+      const py = GY - 88;
+      ctx.strokeStyle = '#ffd34a';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const r = 16 + ((a * 45 + i * 16) % 48);
+        ctx.globalAlpha = 1 - (r - 16) / 48;
+        ctx.beginPath();
+        ctx.arc(px, py, r, -2.3, -0.8);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0.8, 2.3);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffd34a';
+      ctx.font = 'bold 26px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('RING! RING!', px + 40, py - 40 + Math.sin(a * 30) * 3);
+    }
+
+    // Dialogue bubbles and the target photo.
+    for (const d of CUT_DIALOG) {
+      if (a < d.t0 || a >= d.t1) continue;
+      const total = d.lines.join('').length;
+      const shown = Math.floor((a - d.t0) * 30);
+      if (d.who === 'CHIEF') {
+        drawBubble(500, 150, d.lines, 'CHIEF (ON THE PHONE)', '#c4161c', Math.min(shown, total), 346, 300);
+      } else {
+        drawBubble(330, 175, d.lines, 'AGENT KING', '#1d4f9a', Math.min(shown, total), 334, 304);
+      }
+    }
+    const pk = smooth(prog(a, 8.9, 9.5));
+    const pout = a > 11.4 ? 1 - smooth(prog(a, 11.4, 11.9)) : 1;
+    drawPugPolaroid(800, 250, pk * pout);
+  }
+
+  // ---- Scene B: the airport and the plane ----
+  // Side-on airliner, nose at the local origin pointing right. gear: draw the
+  // landing gear. t: time for the blinking tail beacon.
+  function drawCutPlane(gear, t) {
+    const body = () => {
+      ctx.beginPath();
+      ctx.moveTo(-860, -48);
+      ctx.bezierCurveTo(-600, -82, -300, -88, -190, -86);
+      ctx.bezierCurveTo(-90, -84, -20, -58, 0, -8);
+      ctx.bezierCurveTo(4, 12, -14, 52, -100, 78);
+      ctx.bezierCurveTo(-180, 88, -300, 88, -400, 85);
+      ctx.bezierCurveTo(-620, 80, -780, 50, -860, 28);
+      ctx.closePath();
+    };
+    if (gear) {
+      ctx.fillStyle = '#8a92a6';
+      ctx.fillRect(-92, 78, 5, 58);
+      ctx.fillRect(-643, 100, 7, 40);
+      ctx.fillStyle = '#14161c';
+      ctx.beginPath();
+      ctx.arc(-89, 141, 14, 0, Math.PI * 2);
+      ctx.arc(-640, 141, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6d768b';
+      ctx.beginPath();
+      ctx.arc(-89, 141, 5, 0, Math.PI * 2);
+      ctx.arc(-640, 141, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Tail fin, red with a gold crown.
+    ctx.fillStyle = '#c4161c';
+    ctx.beginPath();
+    ctx.moveTo(-850, -45);
+    ctx.lineTo(-715, -75);
+    ctx.lineTo(-742, -250);
+    ctx.lineTo(-832, -250);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f5c518';
+    ctx.beginPath();
+    ctx.moveTo(-808, -150);
+    ctx.lineTo(-812, -182);
+    ctx.lineTo(-794, -168);
+    ctx.lineTo(-778, -190);
+    ctx.lineTo(-762, -168);
+    ctx.lineTo(-746, -182);
+    ctx.lineTo(-750, -150);
+    ctx.closePath();
+    ctx.fill();
+    // Tailplane
+    ctx.fillStyle = '#aab3c6';
+    ctx.beginPath();
+    ctx.moveTo(-840, -20);
+    ctx.lineTo(-700, -30);
+    ctx.lineTo(-780, 22);
+    ctx.lineTo(-858, 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fuselage
+    const g = ctx.createLinearGradient(0, -90, 0, 90);
+    g.addColorStop(0, '#f8fafd');
+    g.addColorStop(0.55, '#dfe4ee');
+    g.addColorStop(1, '#a5afc3');
+    ctx.fillStyle = g;
+    body();
+    ctx.fill();
+    ctx.save();
+    body();
+    ctx.clip();
+    ctx.fillStyle = '#25408f';
+    ctx.fillRect(-880, 22, 900, 18);
+    ctx.fillStyle = '#c4161c';
+    ctx.fillRect(-880, 40, 900, 3);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(40,50,80,0.55)';
+    ctx.lineWidth = 2;
+    body();
+    ctx.stroke();
+
+    // Wing and engine
+    ctx.fillStyle = '#b6bfd1';
+    ctx.beginPath();
+    ctx.moveTo(-380, 45);
+    ctx.lineTo(-580, 45);
+    ctx.lineTo(-770, 128);
+    ctx.lineTo(-700, 130);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#7c869c';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#8c96ab';
+    ctx.fillRect(-540, 62, 32, 22);
+    ctx.fillStyle = '#9aa4b8';
+    ctx.beginPath();
+    ctx.ellipse(-520, 96, 62, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#343a4b';
+    ctx.beginPath();
+    ctx.ellipse(-460, 96, 9, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c4161c';
+    ctx.fillRect(-575, 90, 26, 5);
+
+    // Passenger windows (skipping the door)
+    ctx.fillStyle = '#f6dc8a';
+    for (let wx = -170; wx > -800; wx -= 48) {
+      if (wx < -150 && wx > -300) continue;
+      roundRectPath(wx - 10, -48, 20, 26, 7);
+      ctx.fill();
+    }
+    // Door
+    ctx.fillStyle = '#cfd6e4';
+    roundRectPath(-266, -54, 78, 108, 10);
+    ctx.fill();
+    ctx.fillStyle = '#2a2416';
+    roundRectPath(-260, -48, 66, 98, 8);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,210,120,0.32)';
+    roundRectPath(-260, -48, 66, 98, 8);
+    ctx.fill();
+    // Cockpit windscreen
+    ctx.fillStyle = '#1f3a63';
+    ctx.beginPath();
+    ctx.moveTo(-114, -52);
+    ctx.lineTo(-44, -52);
+    ctx.lineTo(-22, -28);
+    ctx.lineTo(-114, -28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-80, -50);
+    ctx.lineTo(-80, -30);
+    ctx.stroke();
+    // Livery text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('SPY AIR  FLIGHT 007', -690, 36);
+    // Tail beacon
+    if (Math.sin(t * 6) > 0.6) {
+      ctx.save();
+      ctx.shadowColor = '#ff2b2b';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ff5a5a';
+      ctx.beginPath();
+      ctx.arc(-787, -254, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  const B_GY = 455; // ground line in the airport scene
+  const B_STAIR = { x0: 500, y0: B_GY, x1: 668, y1: B_GY - 105 };
+
+  function drawCutAirport(b) {
+    const GY = B_GY;
+    const sky = ctx.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#040812');
+    sky.addColorStop(1, '#18213d');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 40; i++) {
+      ctx.globalAlpha = 0.3 + 0.4 * Math.abs(Math.sin(b * 1.3 + i));
+      ctx.fillRect((i * 211) % W, (i * 53) % 200, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+
+    // Terminal buildings and the control tower in the distance.
+    ctx.fillStyle = '#0b1122';
+    ctx.fillRect(0, GY - 48, W, 48);
+    ctx.fillStyle = 'rgba(255,210,120,0.7)';
+    for (let x = 10; x < W; x += 26) ctx.fillRect(x, GY - 36, 10, 6);
+    ctx.fillStyle = '#0d1426';
+    ctx.fillRect(36, 130, 12, GY - 130);
+    ctx.fillRect(18, 100, 48, 30);
+    ctx.fillStyle = '#4a7fc4';
+    ctx.fillRect(22, 106, 40, 14);
+    ctx.fillStyle = Math.sin(b * 5) > 0 ? '#ff5a5a' : '#5a1f1f';
+    ctx.fillRect(40, 92, 4, 8);
+
+    // Tarmac, taxi line, edge lights.
+    ctx.fillStyle = '#252a37';
+    ctx.fillRect(0, GY, W, H - GY);
+    ctx.fillStyle = '#d9b83a';
+    ctx.fillRect(0, GY + 26, W, 3);
+    ctx.fillStyle = '#4aa3ff';
+    for (let x = 30; x < W; x += 70) {
+      ctx.beginPath();
+      ctx.arc(x, GY + 8, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // The plane.
+    ctx.save();
+    ctx.translate(950, GY - 155);
+    drawCutPlane(true, b);
+    ctx.restore();
+
+    // Gate sign.
+    ctx.fillStyle = '#2b3144';
+    ctx.fillRect(110, GY - 95, 5, 95);
+    ctx.fillRect(250, GY - 95, 5, 95);
+    ctx.fillStyle = '#0f1a33';
+    ctx.fillRect(86, GY - 150, 194, 58);
+    ctx.strokeStyle = '#e0b84a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(86, GY - 150, 194, 58);
+    ctx.fillStyle = '#e0b84a';
+    ctx.font = 'bold 18px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('FLIGHT 007', 100, GY - 123);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('TO LONDON >>', 100, GY - 100);
+
+    // Boarding stairs.
+    const { x0, y0, x1, y1 } = B_STAIR;
+    ctx.fillStyle = '#3d4560';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x1, y0 - 12);
+    ctx.lineTo(x0 + 6, y0);
+    ctx.closePath();
+    ctx.fill();
+    const N = 8;
+    for (let i = 0; i < N; i++) {
+      const sx = lerp(x0, x1, i / N);
+      const sy = lerp(y0, y1, (i + 1) / N);
+      ctx.fillStyle = '#c9cfdc';
+      ctx.fillRect(sx, sy, (x1 - x0) / N + 1, 4);
+      ctx.fillStyle = '#5b6482';
+      ctx.fillRect(sx, sy + 4, (x1 - x0) / N + 1, (y0 - y1) / N - 4);
+    }
+    ctx.fillStyle = '#e0b84a';
+    ctx.fillRect(x1 - 2, y1 - 2, 38, 6);
+    ctx.strokeStyle = '#e0b84a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 - 72);
+    ctx.lineTo(x1 + 30, y1 - 72);
+    ctx.moveTo(x1 + 30, y1 - 72);
+    ctx.lineTo(x1 + 30, y1);
+    ctx.stroke();
+    ctx.fillStyle = '#14161c';
+    ctx.beginPath();
+    ctx.arc(x0 + 60, y0 - 4, 10, 0, Math.PI * 2);
+    ctx.arc(x1 - 6, y0 - 4, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // The spy climbs on board with a briefcase.
+    const S = 1.3;
+    const o = { x: 0, y: GY, s: S, f: 1, step: 0, armF: 'down', armB: 'case', a: b };
+    if (b < 2.0) {
+      o.x = lerp(-50, x0, smooth(prog(b, 0, 2.0)));
+      o.step = b * 13;
+    } else if (b < 4.4) {
+      const u = smooth(prog(b, 2.0, 4.4));
+      o.x = lerp(x0, x1, u);
+      o.y = lerp(y0, y1, u);
+      o.step = b * 11;
+    } else if (b < 5.5) {
+      o.x = 676;
+      o.y = y1;
+      o.f = b < 4.7 ? 1 : -1;
+      if (b >= 4.8) o.armF = 'wave';
+    } else {
+      const u = prog(b, 5.5, 6.4);
+      o.x = lerp(676, 724, u);
+      o.y = y1;
+      o.step = b * 9;
+      o.alpha = 1 - smooth(prog(b, 6.0, 6.5));
+    }
+    drawCutSpy(o);
+  }
+
+  // ---- Scene C: the flight to London ----
+  function drawCutCloud(x, y, s, alpha) {
+    ctx.fillStyle = `rgba(210,220,245,${alpha})`;
+    // One puff per path so no stray connecting lines are filled between them.
+    for (const [dx, dy, rx, ry] of [[0, 0, 70, 18], [-40, 6, 44, 14], [42, 7, 48, 14], [6, -12, 38, 16]]) {
+      ctx.beginPath();
+      ctx.ellipse(x + dx * s, y + dy * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawCutFlight(c) {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#050a1c');
+    sky.addColorStop(0.55, '#1d2b5c');
+    sky.addColorStop(1, '#d98a63');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 60; i++) {
+      ctx.globalAlpha = (0.3 + 0.4 * Math.abs(Math.sin(c * 1.2 + i))) * (1 - (i * 97 % 300) / 400);
+      ctx.fillRect((i * 149) % W, (i * 97) % 300, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f3eedb';
+    ctx.beginPath();
+    ctx.arc(120, 100, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Far clouds, then London rising on the horizon.
+    const layers = [{ y: 170, sp: 70, al: 0.14, s: 0.8 }, { y: 360, sp: 200, al: 0.28, s: 1.2 }];
+    const drawLayer = (L) => {
+      for (let i = 0; i < 6; i++) {
+        const x = ((((i * 260 - c * L.sp) % 1560) + 1560) % 1560) - 240;
+        drawCutCloud(x, L.y + ((i * 37) % 46), L.s, L.al);
+      }
+    };
+    drawLayer(layers[0]);
+
+    const bx = lerp(1180, 640, smooth(prog(c, 0.8, 5.0)));
+    ctx.fillStyle = '#0b1226';
+    ctx.fillRect(bx - 520, 470, 1100, 70);
+    // Parliament block, Big Ben, and a London Eye.
+    ctx.fillRect(bx - 150, 440, 230, 40);
+    for (let i = 0; i < 6; i++) ctx.fillRect(bx - 140 + i * 38, 428, 12, 14);
+    ctx.fillRect(bx + 80, 300, 40, 180);
+    ctx.beginPath();
+    ctx.moveTo(bx + 76, 300);
+    ctx.lineTo(bx + 100, 252);
+    ctx.lineTo(bx + 124, 300);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f4e7b0';
+    ctx.beginPath();
+    ctx.arc(bx + 100, 324, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0b1226';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(bx - 260, 408, 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const an = (i / 12) * Math.PI * 2 + c * 0.1;
+      ctx.moveTo(bx - 260, 408);
+      ctx.lineTo(bx - 260 + Math.cos(an) * 62, 408 + Math.sin(an) * 62);
+    }
+    ctx.stroke();
+    ctx.fillRect(bx - 266, 408, 12, 70);
+
+    drawLayer(layers[1]);
+
+    // The plane, gently bobbing and descending.
+    ctx.save();
+    ctx.translate(800, lerp(215, 245, smooth(prog(c, 0, 5.5))) + Math.sin(c * 2.4) * 4);
+    ctx.rotate(0.01 + 0.035 * smooth(prog(c, 2.5, 5.5)) + Math.sin(c * 1.7) * 0.006);
+    ctx.scale(0.55, 0.55);
+    drawCutPlane(false, c);
+    ctx.restore();
+    // Speed streaks behind the plane.
+    ctx.strokeStyle = 'rgba(230,236,255,0.25)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      const sx = ((((i * 190 - c * 900) % 1000) + 1000) % 1000);
+      const sy = 120 + i * 62 + (i % 2) * 14;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 70, sy);
+      ctx.stroke();
+    }
+
+    // Title card.
+    const card = smooth(prog(c, 3.2, 4.1));
+    if (card > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${0.62 * card})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = card;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e0b84a';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('L E V E L   2', W / 2, 222);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 72px monospace';
+      ctx.fillText('LONDON', W / 2, 296);
+      ctx.fillStyle = '#e0b84a';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('MISSION: STEAL THE ROYAL PUG', W / 2, 340);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Location caption shown top-left under the letterbox bar.
+  function drawCutCaption(text, s, from, to) {
+    const k = Math.min(prog(s, from, from + 0.4), 1 - prog(s, to - 0.4, to));
+    if (k <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.font = 'bold 15px monospace';
+    ctx.textAlign = 'left';
+    const w = ctx.measureText(text).width + 24;
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(20, BAR + 14, w, 30);
+    ctx.fillStyle = '#e0b84a';
+    ctx.fillText(text, 32, BAR + 34);
+    ctx.restore();
+  }
+
+  function drawCutscene() {
+    const t = cutT;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    let s = t - CUT_TITLE;
+    let len = 0;
+    if (t < CUT_TITLE) {
+      const k = Math.min(prog(t, 0, 0.5), 1 - prog(t, CUT_TITLE - 0.5, CUT_TITLE));
+      ctx.globalAlpha = k;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e0b84a';
+      ctx.font = 'bold 46px monospace';
+      ctx.fillText('JEWEL SECURED', W / 2, H / 2 - 4);
+      ctx.fillStyle = '#a9b1c4';
+      ctx.font = '18px monospace';
+      ctx.fillText('Mission one complete.', W / 2, H / 2 + 30);
+      ctx.globalAlpha = 1;
+    } else {
+      let cap = '';
+      if (s < CUT_A) {
+        len = CUT_A;
+        drawCutStreet(s);
+        cap = 'A STREET ABOVE THE VAULT. MIDNIGHT.';
+      } else if ((s -= CUT_A) < CUT_B) {
+        len = CUT_B;
+        drawCutAirport(s);
+        cap = 'THE AIRPORT. 1:15 AM.';
+      } else {
+        s -= CUT_B;
+        len = CUT_C;
+        drawCutFlight(s);
+        cap = 'MEANWHILE, OVER THE CHANNEL...';
+      }
+      drawCutCaption(cap, s, 0.5, 3.6);
+      // Fade through black between scenes.
+      const k = Math.min(prog(s, 0, 0.45), 1 - prog(s, len - 0.45, len));
+      if (k < 1) {
+        ctx.fillStyle = `rgba(0,0,0,${1 - k})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+    // Letterbox bars and skip hint.
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, BAR);
+    ctx.fillRect(0, H - BAR, W, BAR);
+    ctx.fillStyle = '#7c859b';
+    ctx.font = '12px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('ENTER / SPACE: SKIP', W - 16, H - 15);
+  }
+
   // ---- HUD (screen space) -------------------------------------------------
   function drawHUD() {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -1061,6 +2441,8 @@
     ctx.font = '11px monospace';
     ctx.textAlign = 'left';
     ctx.fillText(LEVEL.name.toUpperCase(), 16, 70);
+    ctx.fillStyle = checkpoint >= 0 ? '#e0b84a' : '#6d7690';
+    ctx.fillText(`CHECKPOINT ${checkpoint + 1}/${LEVEL.checkpoints.length}`, 16, 86);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#e0b84a';
@@ -1072,9 +2454,22 @@
       ctx.font = '12px monospace';
       ctx.fillText('SNEAKING', W - 16, 48);
     }
+
+    if (cpToast > 0 && state === 'playing') {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, cpToast);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(W / 2 - 110, 96, 220, 30);
+      ctx.fillStyle = '#f0c53a';
+      ctx.font = 'bold 15px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('CHECKPOINT SAVED', W / 2, 116);
+      ctx.restore();
+    }
   }
 
   function render() {
+    if (state === 'cutscene') return drawCutscene();
     ctx.clearRect(0, 0, W, H);
     drawBackdrop();
     ctx.save();
@@ -1101,13 +2496,18 @@
     if (!onButton && PREVENT_DEFAULT.has(e.key)) e.preventDefault();
     if (e.repeat) return;
     keys[e.key] = true;
+    if (state === 'cutscene') {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') endCutscene();
+      return;
+    }
     if (e.key === 'ArrowUp') jumpQueued = true;
     if ((e.key === '1' || e.key === '2') && state !== 'playing') chooseLevel(Number(e.key) - 1);
     if ((e.key === 'Enter' || e.key === ' ') && state !== 'playing' && !onButton) {
       if (state === 'won') nextLevel();
-      else start();
+      else start(state === 'caught');
     }
-    if (e.key === 'r' || e.key === 'R') start();
+    // R retries from the last checkpoint; Shift+R restarts the level from the beginning.
+    if (e.key === 'r' || e.key === 'R') start(!e.shiftKey && state !== 'won');
   });
 
   window.addEventListener('keyup', (e) => {
@@ -1136,6 +2536,7 @@
     const dt = Math.min(0.033, (now - last) / 1000);
     last = now;
     if (state === 'playing') update(dt);
+    else if (state === 'cutscene') updateCutscene(dt);
     render();
     requestAnimationFrame(frame);
   }
