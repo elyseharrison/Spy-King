@@ -48,7 +48,7 @@
       mission: 'MISSION: STEAL THE JEWEL',
       target: 'jewel',
       guardShirt: '#2e5b3c', // green uniform
-      cutscene: true, // plays the phone call + flight to London after the win
+      cutscene: 'london', // plays the phone call + flight to London after the win
       winTitle: 'JEWEL SECURED',
       winText: 'The jewel is yours.\n\nNext stop: London.\n\nPress ENTER to continue.',
       solids: [
@@ -74,6 +74,7 @@
     },
     {
       name: 'Level 2 · London',
+      cutscene: 'santa', // Santa's letter + snowmobile ride to the Winter Village after the win
       mission: 'MISSION: STEAL THE PUG',
       target: 'pug',
       guardShirt: '#b3212a', // red uniform
@@ -284,7 +285,7 @@
   }
 
   function won() {
-    // Only Level 1 has a cutaway (the phone call and flight to London).
+    // Levels 1 and 2 end with a cutaway (flight to London / Santa's letter and snowmobile).
     if (LEVEL.cutscene) return startCutscene();
     state = 'won';
     showOverlay(LEVEL.winTitle, LEVEL.winText);
@@ -1900,7 +1901,7 @@
   const CUT_A = 14.0; // street: jewel + phone call
   const CUT_B = 7.0; // airport: boarding the plane
   const CUT_C = 5.5; // flight to London + title card
-  const CUT_TOTAL = CUT_TITLE + CUT_A + CUT_B + CUT_C;
+  let cutKind = 'london'; // which cutscene is playing: 'london' (after L1) or 'santa' (after L2)
   const BAR = 40; // letterbox bar height
   let cutT = 0;
 
@@ -1910,6 +1911,7 @@
 
   function startCutscene() {
     state = 'cutscene';
+    cutKind = typeof LEVEL.cutscene === 'string' ? LEVEL.cutscene : 'london';
     cutT = 0;
     overlay.hidden = true;
   }
@@ -1919,9 +1921,13 @@
     nextLevel();
   }
 
+  function cutTotal() {
+    return CUT_TITLE + CUTS[cutKind].scenes.reduce((n, sc) => n + sc.len, 0);
+  }
+
   function updateCutscene(dt) {
     cutT += dt;
-    if (cutT >= CUT_TOTAL) endCutscene();
+    if (cutT >= cutTotal()) endCutscene();
   }
 
   // Dialogue for the phone call (times are seconds into the street scene).
@@ -2815,6 +2821,681 @@
     }
   }
 
+  // ---- Cutscene: after Level 2 (Santa's letter, then a snowmobile ride) -----
+  const CUT_SA = 15.6; // London street: the letter arrives and is read
+  const CUT_SB = 9.0; // snowmobile ride to the Winter Village + title card
+
+  // A red envelope with a gold seal, centred on (0, 0). open: 0 closed .. 1 open.
+  function drawEnvelope(x, y, sc, rot, open, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = alpha;
+    const w = 84, h = 56;
+    const apexY = lerp(4, -h / 2 - 30, open);
+    const flap = (fill) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, -h / 2);
+      ctx.lineTo(0, apexY);
+      ctx.lineTo(w / 2, -h / 2);
+      ctx.closePath();
+      ctx.fill();
+    };
+    if (open > 0.5) flap('#8a0d12');
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#c9252f';
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#a31a24';
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, h / 2);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(w / 2, h / 2);
+    ctx.lineTo(w / 2, h / 2 - 4);
+    ctx.lineTo(0, -4);
+    ctx.lineTo(-w / 2, h / 2 - 4);
+    ctx.closePath();
+    ctx.fill();
+    if (open <= 0.5) {
+      flap('#d6303b');
+      ctx.fillStyle = '#e8b923';
+      ctx.beginPath();
+      ctx.arc(0, apexY - 2, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#9a7410';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('S', 0, apexY + 2);
+    }
+    ctx.restore();
+  }
+
+  // The letter from Santa. k = pop-in scale, chars = typewriter progress.
+  const SANTA_LINES = [
+    'Dear Agent King,',
+    'Ho ho ho! Someone has stolen the',
+    'MISTLETOE from my Winter Village.',
+    'Without it, Christmas is ruined!',
+    'Please bring it back. Be quick, and',
+    'mind the guards and the lasers.',
+  ];
+  function drawSantaLetter(cx, cy, k, chars, signK) {
+    if (k <= 0) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.02 + (1 - k) * 0.25);
+    ctx.scale(k, k);
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#f7eed6';
+    ctx.fillRect(-270, -170, 540, 340);
+    ctx.shadowBlur = 0;
+    // Candy-cane border
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeRect(-258, -158, 516, 316);
+    ctx.setLineDash([14, 14]);
+    ctx.strokeStyle = '#c9252f';
+    ctx.strokeRect(-258, -158, 516, 316);
+    ctx.setLineDash([]);
+    // Santa hat icon + header
+    ctx.fillStyle = '#c9252f';
+    ctx.beginPath();
+    ctx.moveTo(-14, -126);
+    ctx.quadraticCurveTo(-8, -154, 16, -150);
+    ctx.lineTo(18, -126);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-18, -128, 38, 8);
+    ctx.beginPath();
+    ctx.arc(17, -152, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b3212a';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('FROM THE DESK OF SANTA CLAUS, NORTH POLE', 0, -104);
+    // Typewriter body
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#2a1d16';
+    ctx.font = 'italic bold 20px Georgia, "Times New Roman", serif';
+    let left = chars;
+    SANTA_LINES.forEach((l, i) => {
+      ctx.fillText(l.slice(0, Math.max(0, left)), -226, -66 + i * 30);
+      left -= l.length;
+    });
+    if (signK > 0) {
+      ctx.globalAlpha = signK;
+      ctx.fillStyle = '#c9252f';
+      ctx.font = 'italic bold 26px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('Santa', 222, 134);
+      ctx.fillStyle = '#e8b923';
+      ctx.beginPath();
+      ctx.arc(-214, 128, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#9a7410';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('S', -214, 133);
+    }
+    ctx.restore();
+  }
+
+  // ---- Scene SA: a London street at night, the letter arrives ----
+  function drawCutLetter(a) {
+    const GY = 450;
+    const sky = ctx.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#050914');
+    sky.addColorStop(1, '#1b2548');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 50; i++) {
+      ctx.globalAlpha = 0.3 + 0.4 * Math.abs(Math.sin(a * 1.3 + i));
+      ctx.fillRect((i * 173) % W, (i * 97) % 230, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    // Skyline, with Big Ben on the left.
+    const BLD = [[0, 70, 150], [330, 90, 170], [430, 70, 130], [520, 110, 180], [640, 80, 140],
+      [730, 100, 190], [840, 120, 150]];
+    BLD.forEach(([x, w, h], i) => {
+      ctx.fillStyle = i % 2 ? '#0a0f1d' : '#0d1424';
+      ctx.fillRect(x, 400 - h, w, h);
+      ctx.fillStyle = 'rgba(255,208,110,0.7)';
+      for (let wy = 400 - h + 14; wy < 384; wy += 22) {
+        for (let wx = x + 10; wx < x + w - 12; wx += 18) {
+          if ((wx * 7 + wy * 3 + i * 11) % 5 < 2) ctx.fillRect(wx, wy, 8, 11);
+        }
+      }
+    });
+    ctx.fillStyle = '#0b1226';
+    ctx.fillRect(90, 340, 220, 60); // Parliament
+    for (let i = 0; i < 6; i++) ctx.fillRect(100 + i * 34, 326, 12, 16);
+    ctx.fillRect(230, 130, 54, 270); // Big Ben
+    ctx.beginPath();
+    ctx.moveTo(224, 130);
+    ctx.lineTo(257, 62);
+    ctx.lineTo(290, 130);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f4e7b0';
+    ctx.beginPath();
+    ctx.arc(257, 166, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0b1226';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(257, 166);
+    ctx.lineTo(257, 155);
+    ctx.moveTo(257, 166);
+    ctx.lineTo(264, 170);
+    ctx.stroke();
+    // Pavement and road
+    ctx.fillStyle = '#232a3c';
+    ctx.fillRect(0, 400, W, H - 400);
+    ctx.fillStyle = '#2e3650';
+    ctx.fillRect(0, 400, W, 6);
+    ctx.fillStyle = '#161a26';
+    ctx.fillRect(0, GY + 28, W, H - GY - 28);
+    ctx.fillStyle = '#6b5d2a';
+    for (let x = 20; x < W; x += 90) ctx.fillRect(x, GY + 52, 46, 4);
+    // Red phone box (a callback to the level)
+    ctx.save();
+    ctx.translate(830, GY);
+    ctx.scale(1.5, 1.5);
+    drawPhoneBox({ x: -23, y: -96, w: 46, h: 96 });
+    ctx.restore();
+    // Street lamp with a glow
+    ctx.fillStyle = '#2b3144';
+    ctx.fillRect(668, 210, 5, GY - 210 + 8);
+    ctx.fillRect(628, 206, 44, 5);
+    ctx.fillRect(618, 208, 26, 8);
+    const glow = ctx.createRadialGradient(631, 220, 4, 631, 220, 200);
+    glow.addColorStop(0, 'rgba(255,225,150,0.34)');
+    glow.addColorStop(1, 'rgba(255,225,150,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(410, 20, 440, 460);
+
+    // The spy walks in and looks up.
+    const S = 2;
+    const x = lerp(-70, 330, smooth(prog(a, 0, 1.6)));
+    const o = { x, y: GY, s: S, f: 1, step: 0, armF: 'down', armB: 'down', gem: null, a };
+    if (a < 1.6) o.step = a * 12;
+    if (a >= 2.2 && a < 3.6) o.armF = 'jewel'; // reaches up to catch the envelope
+    drawCutSpy(o);
+
+    // A gentle snowfall that builds up (a hint of where he is headed).
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    const flakes = Math.min(70, Math.floor(a * 7));
+    for (let i = 0; i < flakes; i++) {
+      const y = ((a * (0.1 + (i % 5) * 0.03) + i * 0.137) % 1) * H;
+      const fx = ((i * 97.3 + Math.sin(a * 0.9 + i) * 16) % W + W) % W;
+      ctx.beginPath();
+      ctx.arc(fx, y, 1 + (i % 3) * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Dim the street while the letter is on screen.
+    const dim = smooth(prog(a, 4.4, 5.4)) * (1 - smooth(prog(a, 12.2, 12.8)));
+    if (dim > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${0.55 * dim})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // The envelope: tumbles down, is caught, flies to centre, and opens.
+    if (a >= 1.4 && a < 6.0) {
+      const handX = x + 52, handY = GY - 92;
+      let ex, ey, es, er, eo = 0, ea = 1;
+      if (a < 3.6) {
+        const t = prog(a, 1.4, 3.4);
+        ex = lerp(470, handX, smooth(t)) + Math.sin(a * 5) * 20 * (1 - t);
+        ey = lerp(-30, handY, t * t * 0.4 + t * 0.6);
+        es = 0.8;
+        er = Math.sin(a * 4) * 0.55 * (1 - t);
+        // sparkles trailing the envelope
+        if (t < 1) {
+          for (let i = 0; i < 6; i++) {
+            const ph = (a * 2 + i / 6) % 1;
+            ctx.fillStyle = `rgba(255,236,160,${1 - ph})`;
+            const sx = ex + Math.sin(i * 2.1 + a * 3) * 18;
+            const sy = ey - ph * 40;
+            ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3);
+          }
+        }
+      } else {
+        const t = smooth(prog(a, 3.6, 4.6));
+        ex = lerp(handX, 480, t);
+        ey = lerp(handY, 240, t);
+        es = lerp(0.8, 1.7, t);
+        er = 0;
+        eo = smooth(prog(a, 4.6, 5.4));
+        ea = 1 - smooth(prog(a, 5.4, 6.0));
+      }
+      drawEnvelope(ex, ey, es, er, eo, ea);
+    }
+
+    // The letter itself
+    const lk = smooth(prog(a, 5.4, 6.0)) * (1 - smooth(prog(a, 12.2, 12.8)));
+    if (lk > 0) {
+      const total = SANTA_LINES.join('').length;
+      const chars = Math.min(total, Math.floor(Math.max(0, a - 6.0) * 40));
+      drawSantaLetter(480, 262, lk, chars, smooth(prog(a, 10.6, 11.2)) * (a < 12.2 ? 1 : lk));
+    }
+
+    // Agent King's reaction
+    if (a >= 12.9 && a < 15.5) {
+      const lines = ['Santa needs me?', 'Time to save Christmas.'];
+      const total = lines.join('').length;
+      drawBubble(330, 175, lines, 'AGENT KING', '#1d4f9a', Math.min(Math.floor((a - 12.9) * 30), total), 334, 304);
+    }
+  }
+
+  // ---- Scene SB: snowmobile ride to the Winter Village ----
+  function drawSnowmobile(t) {
+    // Local coordinates: ground contact at (0, 0), nose pointing right (+x).
+    // Snow spray kicked up behind the track.
+    for (let i = 0; i < 16; i++) {
+      const ph = (t * 1.7 + i / 16) % 1;
+      ctx.fillStyle = `rgba(245,250,255,${0.75 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(-70 - ph * 120, -6 - ph * (16 + (i % 4) * 9), 3 + ph * 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Headlight beam
+    const beam = ctx.createLinearGradient(62, 0, 420, 0);
+    beam.addColorStop(0, 'rgba(255,240,180,0.35)');
+    beam.addColorStop(1, 'rgba(255,240,180,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(64, -26);
+    ctx.lineTo(420, -75);
+    ctx.lineTo(420, 8);
+    ctx.closePath();
+    ctx.fill();
+    // Track with wheels and moving treads
+    ctx.fillStyle = '#1d2026';
+    roundRectPath(-76, -17, 92, 17, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#3a3f4a';
+    ctx.lineWidth = 2;
+    const off = (t * 140) % 12;
+    ctx.beginPath();
+    for (let x = -72 + off; x < 12; x += 12) {
+      ctx.moveTo(x, -17);
+      ctx.lineTo(x, -13);
+      ctx.moveTo(x, -4);
+      ctx.lineTo(x, 0);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#5d6473';
+    for (const wx of [-64, -42, -20, 2]) {
+      ctx.beginPath();
+      ctx.arc(wx, -9, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Front ski
+    ctx.strokeStyle = '#cfd5de';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(18, -3);
+    ctx.lineTo(62, -3);
+    ctx.quadraticCurveTo(80, -3, 84, -15);
+    ctx.stroke();
+    ctx.strokeStyle = '#777f8f';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(40, -24);
+    ctx.lineTo(40, -4);
+    ctx.stroke();
+    // Body
+    ctx.fillStyle = '#c4161c';
+    ctx.beginPath();
+    ctx.moveTo(-64, -18);
+    ctx.lineTo(-66, -32);
+    ctx.lineTo(-10, -36);
+    ctx.lineTo(14, -34);
+    ctx.quadraticCurveTo(52, -34, 66, -24);
+    ctx.lineTo(62, -14);
+    ctx.lineTo(-10, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#8a0d12';
+    ctx.beginPath();
+    ctx.moveTo(-60, -18);
+    ctx.lineTo(62, -16);
+    ctx.lineTo(62, -13);
+    ctx.lineTo(-10, -13);
+    ctx.lineTo(-60, -15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f4f4f0'; // racing stripe
+    ctx.fillRect(-30, -27, 60, 3);
+    // Seat
+    ctx.fillStyle = '#14161b';
+    roundRectPath(-60, -40, 50, 8, 4);
+    ctx.fill();
+    // Windshield + handlebar
+    ctx.fillStyle = 'rgba(170,215,255,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(18, -35);
+    ctx.lineTo(30, -58);
+    ctx.lineTo(37, -56);
+    ctx.lineTo(34, -35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#2a2d36';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(22, -36);
+    ctx.lineTo(20, -52);
+    ctx.lineTo(26, -53);
+    ctx.stroke();
+    // Headlight
+    ctx.shadowColor = 'rgba(255,240,170,1)';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#fff4b0';
+    ctx.beginPath();
+    ctx.arc(63, -24, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // The spy, seated and leaning into the wind.
+    // Leg: hip to knee to foot on the running board.
+    ctx.strokeStyle = '#16161c';
+    ctx.lineWidth = 8;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-38, -42);
+    ctx.lineTo(-14, -46);
+    ctx.lineTo(-8, -20);
+    ctx.stroke();
+    ctx.fillStyle = '#0b0b0d';
+    ctx.fillRect(-14, -21, 14, 5);
+    ctx.save();
+    ctx.translate(-36, -40);
+    ctx.rotate(0.16);
+    ctx.fillStyle = '#1b1d24';
+    ctx.fillRect(-9, -28, 18, 28);
+    ctx.fillStyle = '#f4f4f0';
+    ctx.beginPath();
+    ctx.moveTo(-3, -28);
+    ctx.lineTo(3, -28);
+    ctx.lineTo(0, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c4161c';
+    ctx.beginPath();
+    ctx.moveTo(0, -26);
+    ctx.lineTo(-5, -29);
+    ctx.lineTo(-5, -23);
+    ctx.closePath();
+    ctx.moveTo(0, -26);
+    ctx.lineTo(5, -29);
+    ctx.lineTo(5, -23);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e0b08a';
+    ctx.fillRect(-3, -32, 6, 5);
+    ctx.beginPath();
+    ctx.arc(0, -38, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0c0c0e';
+    ctx.beginPath();
+    ctx.arc(0, -39, 8.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-8.5, -39, 17, 2);
+    ctx.fillRect(3, -39, 2, 2);
+    ctx.restore();
+    // Scarf streaming behind him
+    ctx.strokeStyle = '#c4161c';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-38, -68);
+    for (let i = 1; i <= 8; i++) {
+      ctx.lineTo(-38 - i * 7, -68 + i * 1.5 + Math.sin(t * 16 - i * 0.8) * (2 + i * 0.5));
+    }
+    ctx.stroke();
+    // Arm reaching the handlebar
+    cutLimb([[-31, -64], [-8, -54], [21, -53]]);
+  }
+
+  function drawCutRide(b) {
+    const GY = 440;
+    const d = b * 300;
+    const wrap = (v, tot, m) => ((v % tot) + tot) % tot - m;
+    // Night sky
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#07102a');
+    sky.addColorStop(0.55, '#223f7a');
+    sky.addColorStop(1, '#7a97c4');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 70; i++) {
+      ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(b * 1.5 + i));
+      ctx.fillRect((i * 149) % W, (i * 97) % 260, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    // Aurora ribbons
+    for (let k = 0; k < 3; k++) {
+      const gr = ctx.createLinearGradient(0, 40, 0, 230);
+      gr.addColorStop(0, 'rgba(90,255,170,0)');
+      gr.addColorStop(0.4, `rgba(90,255,170,${0.2 - k * 0.04})`);
+      gr.addColorStop(1, 'rgba(90,255,170,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 16) {
+        const y = 80 + k * 34 + Math.sin(x * 0.011 + b * 0.7 + k * 1.7) * 20;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let x = W; x >= 0; x -= 16) {
+        ctx.lineTo(x, 130 + k * 34 + Math.sin(x * 0.011 + b * 0.7 + k * 1.7) * 20);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Moon
+    const mg = ctx.createRadialGradient(790, 110, 10, 790, 110, 90);
+    mg.addColorStop(0, 'rgba(255,248,220,0.35)');
+    mg.addColorStop(1, 'rgba(255,248,220,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(690, 10, 200, 200);
+    ctx.fillStyle = '#f3eedb';
+    ctx.beginPath();
+    ctx.arc(790, 110, 28, 0, Math.PI * 2);
+    ctx.fill();
+    // Far mountains
+    for (let i = 0; i < 7; i++) {
+      const mx = wrap(i * 330 + 100 - d * 0.06, 2310, 330);
+      const mh = 170 + ((i * 53) % 80);
+      ctx.fillStyle = '#34507f';
+      ctx.beginPath();
+      ctx.moveTo(mx - 230, 412);
+      ctx.lineTo(mx, 412 - mh);
+      ctx.lineTo(mx + 230, 412);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e8f0fb';
+      ctx.beginPath();
+      ctx.moveTo(mx - 54, 412 - mh + 54);
+      ctx.lineTo(mx, 412 - mh);
+      ctx.lineTo(mx + 54, 412 - mh + 54);
+      ctx.lineTo(mx + 22, 412 - mh + 42);
+      ctx.lineTo(mx, 412 - mh + 58);
+      ctx.lineTo(mx - 24, 412 - mh + 44);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Pine ridge
+    for (let i = 0; i < 30; i++) {
+      const bx = wrap(i * 70 - d * 0.3, 2100, 70);
+      const h = 70 + ((i * 37) % 40);
+      ctx.fillStyle = '#143331';
+      for (let t = 0; t < 3; t++) {
+        const ty = 416 - t * (h / 3.4);
+        const tw = 24 - t * 6;
+        ctx.beginPath();
+        ctx.moveTo(bx - tw, ty);
+        ctx.lineTo(bx, ty - h / 2.4);
+        ctx.lineTo(bx + tw, ty);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // The Winter Village glowing on the horizon, getting closer.
+    const vx = lerp(1250, 640, smooth(prog(b, 0.5, 7.5)));
+    const vg = ctx.createRadialGradient(vx, 380, 10, vx, 380, 320);
+    vg.addColorStop(0, 'rgba(255,214,140,0.45)');
+    vg.addColorStop(1, 'rgba(255,214,140,0)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(vx - 320, 120, 640, 320);
+    const CAB = [[-170, 80], [-70, 90], [80, 90], [180, 74]];
+    for (const [ox, cw] of CAB) {
+      const cx0 = vx + ox, top = 372;
+      ctx.fillStyle = '#3a2a24';
+      ctx.fillRect(cx0, top, cw, 46);
+      ctx.fillStyle = '#2a1e1a';
+      ctx.beginPath();
+      ctx.moveTo(cx0 - 8, top + 2);
+      ctx.lineTo(cx0 + cw / 2, top - 30);
+      ctx.lineTo(cx0 + cw + 8, top + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f2f7ff';
+      ctx.beginPath();
+      ctx.moveTo(cx0 - 9, top + 2);
+      ctx.lineTo(cx0 + cw / 2, top - 33);
+      ctx.lineTo(cx0 + cw + 9, top + 2);
+      ctx.lineTo(cx0 + cw + 9, top - 3);
+      ctx.lineTo(cx0 + cw / 2, top - 29);
+      ctx.lineTo(cx0 - 9, top - 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillRect(cx0 + 12, top + 14, 14, 14);
+      ctx.fillRect(cx0 + cw - 26, top + 14, 14, 14);
+    }
+    // Big village Christmas tree with a glowing star
+    ctx.fillStyle = '#1f6b3a';
+    for (let t = 0; t < 4; t++) {
+      const ty = 414 - t * 30, tw = 44 - t * 9;
+      ctx.beginPath();
+      ctx.moveTo(vx + 5 - tw, ty);
+      ctx.lineTo(vx + 5, ty - 44);
+      ctx.lineTo(vx + 5 + tw, ty);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const cols = ['#ff4a4a', '#ffd34a', '#6ad0ff', '#ff8be0'];
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = cols[i % 4];
+      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(b * 4 + i * 1.7);
+      ctx.fillRect(vx + 5 + Math.sin(i * 2.3) * (14 + (i % 4) * 6), 392 - i * 9 + (i % 3), 4, 4);
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = 'rgba(255,230,120,1)';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#ffe36a';
+    ctx.beginPath();
+    ctx.arc(vx + 5, 290, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // Rolling back hills (cover the base of the village)
+    ctx.fillStyle = '#c5d5ea';
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 20) {
+      ctx.lineTo(x, 414 + Math.sin((x + d * 0.6) * 0.008) * 8 + Math.sin((x + d * 0.6) * 0.021) * 3);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+    // Foreground snow
+    ctx.fillStyle = '#dbe6f5';
+    ctx.fillRect(0, GY - 6, W, H - GY + 6);
+    ctx.fillStyle = '#f6faff';
+    ctx.fillRect(0, GY - 6, W, 4);
+    ctx.fillStyle = '#b4c6e0';
+    for (let i = 0; i < 9; i++) {
+      ctx.fillRect(wrap(i * 130 - d * 1.0, 1170, 130), GY + 16 + (i % 2) * 16, 70, 3);
+    }
+    // Decorated trees whizzing past
+    for (let i = 0; i < 3; i++) {
+      const tx = wrap(i * 640 + 400 - d, 1920, 200);
+      if (tx > -80 && tx < W + 80) drawXmasTree({ x: tx, y: GY - 112, w: 64, h: 112 });
+    }
+    // Signpost
+    const sx = lerp(1100, -260, prog(b, 1.6, 4.6));
+    if (sx > -260 && sx < 1100) {
+      ctx.fillStyle = '#5b3d22';
+      ctx.fillRect(sx + 70, GY - 86, 8, 86);
+      ctx.fillStyle = '#7a5230';
+      ctx.fillRect(sx, GY - 96, 160, 34);
+      ctx.fillStyle = '#f2f7ff';
+      ctx.fillRect(sx - 2, GY - 100, 164, 6);
+      ctx.fillStyle = '#fff4d6';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('WINTER VILLAGE >', sx + 80, GY - 74);
+    }
+
+    // The snowmobile rolls in, then cruises with a little bounce.
+    const mx = lerp(-300, 330, smooth(prog(b, 0, 1.8)));
+    const bob = Math.sin(b * 11) * 1.8 + Math.sin(b * 4.3) * 1.2;
+    ctx.save();
+    ctx.translate(mx, GY + 4 + bob);
+    ctx.rotate(-0.012 + Math.sin(b * 6) * 0.012);
+    ctx.scale(1.5, 1.5);
+    drawSnowmobile(b);
+    ctx.restore();
+
+    // Snow rushing past, plus speed streaks
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 80; i++) {
+      const y = ((b * (0.1 + (i % 5) * 0.04) + i * 0.137) % 1) * H;
+      const fx = wrap(i * 97.3 - b * (120 + (i % 4) * 60) + Math.sin(b + i) * 10, W + 40, 20);
+      ctx.beginPath();
+      ctx.arc(fx, y, 1 + (i % 3) * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(235,242,255,0.3)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const lx = wrap(i * 210 - b * 1100, 1260, 150);
+      const ly = 150 + i * 46;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx + 60, ly);
+      ctx.stroke();
+    }
+
+    // Title card
+    const card = smooth(prog(b, 5.4, 6.3));
+    if (card > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${0.62 * card})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = card;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e0b84a';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('L E V E L   3', W / 2, 222);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 64px monospace';
+      ctx.fillText('WINTER VILLAGE', W / 2, 292);
+      ctx.fillStyle = '#e0b84a';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('MISSION: STEAL THE MISTLETOE', W / 2, 336);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // Location caption shown top-left under the letterbox bar.
   function drawCutCaption(text, s, from, to) {
     const k = Math.min(prog(s, from, from + 0.4), 1 - prog(s, to - 0.4, to));
@@ -2831,8 +3512,30 @@
     ctx.restore();
   }
 
+  // Each cutscene: a title card, then scenes (length in seconds, draw fn, caption).
+  const CUTS = {
+    london: {
+      title: 'JEWEL SECURED',
+      sub: 'Mission one complete.',
+      scenes: [
+        { len: CUT_A, draw: drawCutStreet, cap: 'A STREET ABOVE THE VAULT. MIDNIGHT.' },
+        { len: CUT_B, draw: drawCutAirport, cap: 'THE AIRPORT. 1:15 AM.' },
+        { len: CUT_C, draw: drawCutFlight, cap: 'MEANWHILE, OVER THE CHANNEL...' },
+      ],
+    },
+    santa: {
+      title: 'PUG SECURED',
+      sub: 'Mission two complete.',
+      scenes: [
+        { len: CUT_SA, draw: drawCutLetter, cap: 'LONDON. A COLD NIGHT.' },
+        { len: CUT_SB, draw: drawCutRide, cap: 'THE ROAD TO THE WINTER VILLAGE...' },
+      ],
+    },
+  };
+
   function drawCutscene() {
     const t = cutT;
+    const cut = CUTS[cutKind];
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
@@ -2844,28 +3547,23 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#e0b84a';
       ctx.font = 'bold 46px monospace';
-      ctx.fillText('JEWEL SECURED', W / 2, H / 2 - 4);
+      ctx.fillText(cut.title, W / 2, H / 2 - 4);
       ctx.fillStyle = '#a9b1c4';
       ctx.font = '18px monospace';
-      ctx.fillText('Mission one complete.', W / 2, H / 2 + 30);
+      ctx.fillText(cut.sub, W / 2, H / 2 + 30);
       ctx.globalAlpha = 1;
     } else {
-      let cap = '';
-      if (s < CUT_A) {
-        len = CUT_A;
-        drawCutStreet(s);
-        cap = 'A STREET ABOVE THE VAULT. MIDNIGHT.';
-      } else if ((s -= CUT_A) < CUT_B) {
-        len = CUT_B;
-        drawCutAirport(s);
-        cap = 'THE AIRPORT. 1:15 AM.';
-      } else {
-        s -= CUT_B;
-        len = CUT_C;
-        drawCutFlight(s);
-        cap = 'MEANWHILE, OVER THE CHANNEL...';
+      let scene = cut.scenes[cut.scenes.length - 1];
+      for (const sc of cut.scenes) {
+        if (s < sc.len) {
+          scene = sc;
+          break;
+        }
+        s -= sc.len;
       }
-      drawCutCaption(cap, s, 0.5, 3.6);
+      len = scene.len;
+      scene.draw(s);
+      drawCutCaption(scene.cap, s, 0.5, 3.6);
       // Fade through black between scenes.
       const k = Math.min(prog(s, 0, 0.45), 1 - prog(s, len - 0.45, len));
       if (k < 1) {

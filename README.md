@@ -20,7 +20,7 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and laser
 | Shift + R | Restart the level from the beginning |
 
 ## Win / Lose
-- **Win**: Touch the target on the pedestal at the end of each level. Level 1 target: the jewel. Level 2 target: the pug. Level 3 target: the mistletoe. After Level 1, a cutaway scene plays (see Cutscene) and then Level 2 starts. After Level 2, ENTER continues to Level 3. After Level 3, ENTER returns to Level 1.
+- **Win**: Touch the target on the pedestal at the end of each level. Level 1 target: the jewel. Level 2 target: the pug. Level 3 target: the mistletoe. After Level 1 a cutscene plays and then Level 2 starts. After Level 2 a second cutscene (Santa's letter and a snowmobile ride) plays and then Level 3 starts. After Level 3, ENTER returns to Level 1.
 - **Lose**:
   - The detection meter fills while a guard's vision cone sees you. Standing is detected faster than crouching.
   - Touching a guard.
@@ -90,10 +90,18 @@ pm2 start ecosystem.config.cjs   # serves on port 3000
 - Progress lasts for the current level only (it is not stored between page loads) and resets when you pick or advance to a level.
 - Level 1 checkpoints at x = 710, 2055, 2230; Level 2 at x = 772, 1045, 1782; Level 3 at x = 780, 1045, 1765 (`checkpoints` array in each level in `public/static/game.js`).
 
-## Cutscene (after Level 1)
+## Cutscenes
+There are two cutscenes. Press **Enter**, **Space** or **Esc** to skip either one. Both live in `public/static/game.js` (`CUTS` table, `startCutscene`, `updateCutscene`, `drawCutscene`).
+
+### After Level 2: Santa's letter (~26 seconds)
+1. A red envelope with a gold seal drops in on a London street at night; the spy catches it.
+2. The letter from Santa opens and types itself out: someone has stolen the mistletoe from the Winter Village, please bring it back.
+3. The spy sets off on a red snowmobile through snowy mountains under an aurora, with the Winter Village glowing ahead, ending on a "LEVEL 3 / WINTER VILLAGE" mission card. Then Level 3 starts.
+
+### After Level 1: phone call and flight
 Beating Level 1 plays a ~28 second cutaway before Level 2:
 1. **Street**: the spy walks off with the jewel; his phone rings. The Chief briefs him (typewriter dialogue bubbles): his next mission is to steal the royal pug in London, shown on a "ROYAL PUG / TARGET" photo.
 2. **Airport**: he walks to the gate with his briefcase, waves, and boards the plane up the stairs.
 3. **Flight**: the plane flies over clouds toward the London skyline, ending on a "LEVEL 2 / LONDON" mission card.
 
-Press **Enter**, **Space** or **Esc** to skip. The cutscene lives in `public/static/game.js` (`startCutscene`, `updateCutscene`, `drawCutscene`; timeline constants `CUT_*`). Level 2's win screen is unchanged.
+Level 3's win screen has no cutscene.
