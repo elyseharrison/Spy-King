@@ -1,10 +1,10 @@
 # Spy King
 
-A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and lasers to complete two missions without getting caught: steal a jewel from a sewer vault (Level 1), then steal a pug from London (Level 2).
+A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and lasers to complete three missions without getting caught: steal a jewel from a sewer vault (Level 1), a pug from London (Level 2), then mistletoe from a snowy Christmas village (Level 3).
 
 ## Project Overview
 - **Name**: Spy King
-- **Goal**: Complete both missions without being caught. Level 1 is the jewel in the sewer. Level 2 is the pug in London.
+- **Goal**: Complete all three missions without being caught. Level 1 is the jewel in the sewer. Level 2 is the pug in London. Level 3 is the mistletoe in the snow.
 - **Core loop**: Sneak, Crouch, Jump
 - **Renderer**: HTML5 Canvas 2D (`public/static/game.js`), served by Hono on Cloudflare Pages
 
@@ -15,23 +15,24 @@ A 2D browser stealth game. A suited spy in a bowtie sneaks past guards and laser
 | ↑ | Jump |
 | ↓ | Crouch (hold while moving to sneak) |
 | Enter / Space | Start or restart from the title/end screen (starts Level 1 on the title screen) |
-| 1 / 2 | Start Level 1 or Level 2 from the title screen |
+| 1 / 2 / 3 | Start Level 1, 2 or 3 from the title screen |
 | R | Retry from the last checkpoint (or from the start if none reached) |
 | Shift + R | Restart the level from the beginning |
 
 ## Win / Lose
-- **Win**: Touch the target on the pedestal at the end of each level. Level 1 target: the jewel. Level 2 target: the pug. After Level 1, a cutaway scene plays (see Cutscene) and then Level 2 starts. After Level 2, ENTER returns to Level 1.
+- **Win**: Touch the target on the pedestal at the end of each level. Level 1 target: the jewel. Level 2 target: the pug. Level 3 target: the mistletoe. After Level 1, a cutaway scene plays (see Cutscene) and then Level 2 starts. After Level 2, ENTER continues to Level 3. After Level 3, ENTER returns to Level 1.
 - **Lose**:
   - The detection meter fills while a guard's vision cone sees you. Standing is detected faster than crouching.
   - Touching a guard.
   - Touching a red laser.
 
 ## Levels
-Pick a level on the title screen with the **1 · Sewer Vault** and **2 · London** buttons, or with the 1 and 2 keys.
+Pick a level on the title screen with the **1 · Sewer Vault**, **2 · London** and **3 · Winter Village** buttons, or with the 1, 2 and 3 keys.
 
 - **Level 1 · Sewer Vault**: underground brick corridor with pipes, valves, and drips. Target: a jewel on a stone pedestal.
 - **Level 1 · Sewer Vault**: guards wear green shirts.
 - **Level 2 · London**: night skyline with Big Ben, gas lamps, wet pavement, and rain. Target: a pug on a stone plinth. Same mechanics, with a striped awning to crouch under and a red telephone box to jump onto and over. Guards wear red shirts.
+- **Level 3 · Winter Wonderland**: snowy night with mountains, pines, log cabins, wreathed lamp posts and falling snow. Same guards (navy winter coats) and lasers. Obstacles: decorated Christmas trees to jump over (two small, one tall), a candy-cane market stall to crouch under, and a tree stump holding the target, the mistletoe.
 - **Pug target**: the original first design (commit afeac8c). Tan body, dark brown mask, one dark ear, curly tail, and two legs (no collar or tag). Faces left (mirrored from the original). The reference-matched version is in commit d0d8920 if needed.
 
 ## Current Features
@@ -87,7 +88,7 @@ pm2 start ecosystem.config.cjs   # serves on port 3000
 - When you get caught, **R** or **ENTER** respawns you at the last checkpoint with detection cleared and guards back at their start positions. **Shift+R** restarts the level from the beginning.
 - Checkpoints are placed where no guard can ever see you, so a respawn is never an instant bust.
 - Progress lasts for the current level only (it is not stored between page loads) and resets when you pick or advance to a level.
-- Level 1 checkpoints at x = 710, 2055, 2230; Level 2 at x = 772, 1045, 1782 (`checkpoints` array in each level in `public/static/game.js`).
+- Level 1 checkpoints at x = 710, 2055, 2230; Level 2 at x = 772, 1045, 1782; Level 3 at x = 780, 1045, 1765 (`checkpoints` array in each level in `public/static/game.js`).
 
 ## Cutscene (after Level 1)
 Beating Level 1 plays a ~28 second cutaway before Level 2:

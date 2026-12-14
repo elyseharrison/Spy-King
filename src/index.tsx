@@ -14,7 +14,7 @@ app.get('/', (c) => {
           id="game"
           width="960"
           height="540"
-          aria-label="Spy King: sneak past guards and lasers to steal the jewel, then the pug"
+          aria-label="Spy King: sneak past guards and lasers to steal the jewel, then the pug, then the mistletoe"
         ></canvas>
         <div id="overlay" class="overlay">
           <h2 id="overlay-title">SPY KING</h2>
@@ -22,6 +22,7 @@ app.get('/', (c) => {
           <nav id="level-select" class="level-select" aria-label="Choose a level">
             <button type="button" class="level-button" data-level="0">1 · Sewer Vault</button>
             <button type="button" class="level-button" data-level="1">2 · London</button>
+            <button type="button" class="level-button" data-level="2">3 · Winter Village</button>
           </nav>
         </div>
       </div>
@@ -34,7 +35,7 @@ app.get('/', (c) => {
           <kbd>Enter</kbd> / <kbd>Space</kbd> start &nbsp;·&nbsp; <kbd>R</kbd> retry from checkpoint &nbsp;·&nbsp; <kbd>Shift</kbd>+<kbd>R</kbd> restart level
         </p>
       </section>
-      <script src="/static/game.js?v=cutscene"></script>
+      <script src="/static/game.js?v=level3"></script>
     </main>
   )
 })

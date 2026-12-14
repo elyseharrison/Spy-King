@@ -1,7 +1,7 @@
 /* Spy King - a 2D sneaking game rendered on a Canvas 2D context.
  * Controls: Left/Right move, Up jump, Down crouch (hold to sneak).
  * Win: reach the target on the pedestal in each level without being caught.
- *   Level 1 (sewer): the jewel. Level 2 (London): the pug.
+ *   Level 1 (sewer): the jewel. Level 2 (London): the pug. Level 3 (snow): the mistletoe.
  * Lose: enter a guard's view until detection maxes out, touch a guard, or trip a laser.
  */
 (() => {
@@ -48,6 +48,7 @@
       mission: 'MISSION: STEAL THE JEWEL',
       target: 'jewel',
       guardShirt: '#2e5b3c', // green uniform
+      cutscene: true, // plays the phone call + flight to London after the win
       winTitle: 'JEWEL SECURED',
       winText: 'The jewel is yours.\n\nNext stop: London.\n\nPress ENTER to continue.',
       solids: [
@@ -77,7 +78,7 @@
       target: 'pug',
       guardShirt: '#b3212a', // red uniform
       winTitle: 'MISSION COMPLETE',
-      winText: 'The pug is yours. Clean getaway.\n\nPress ENTER to play again from Level 1.',
+      winText: 'The pug is yours. Clean getaway.\n\nNext stop: the snowy Alps.\n\nPress ENTER to continue.',
       solids: [
         { kind: 'awning', x: 300, y: 350, w: 170, h: 90 }, // crouch under right away
         { kind: 'bench', x: 640, y: 440, w: 70, h: 40 }, // park bench: hop over it
@@ -97,6 +98,33 @@
       ],
       // Spots no guard can ever see: after the bench, after the first laser, before the last bench.
       checkpoints: [772, 1045, 1782],
+    },
+    {
+      name: 'Level 3 · Winter Wonderland',
+      mission: 'MISSION: STEAL THE MISTLETOE',
+      target: 'mistletoe',
+      guardShirt: '#2f4f86', // navy winter coats
+      winTitle: 'MERRY CHRISTMAS',
+      winText: 'The mistletoe is yours. Ho ho ho!\n\nPress ENTER to play again from Level 1.',
+      solids: [
+        { kind: 'garland', x: 300, y: 350, w: 170, h: 90 }, // crouch under the garland right away
+        { kind: 'tree', x: 640, y: 424, w: 44, h: 56 }, // small Christmas tree: hop over it
+        { kind: 'tree', x: 1130, y: 390, w: 54, h: 90 }, // big Christmas tree: jump up onto it and over
+        { kind: 'tree', x: 1830, y: 424, w: 44, h: 56 }, // small Christmas tree just before the mistletoe
+        { kind: 'stump', x: 2300, y: 420, w: 70, h: 60 }, // mistletoe sits on top
+      ],
+      lasers: [
+        { x: 880, y: 462, w: 60, h: 8 }, // low: jump over
+        { x: 1560, y: 428, w: 140, h: 8 }, // high: crouch under
+        { x: 2090, y: 462, w: 60, h: 8 }, // low: jump over
+      ],
+      guards: [
+        [500, 590, 60], // patrols the short stretch after the garland
+        [1220, 1400, 72], // fast guard past the big tree
+        [1960, 2220, 70], // covers the approach to the mistletoe
+      ],
+      // Spots no guard can ever see: after the first tree, after the first laser, before the last tree.
+      checkpoints: [780, 1045, 1765],
     },
   ];
 
@@ -256,8 +284,8 @@
   }
 
   function won() {
-    // Finishing a level that has a follow-up mission plays the cutaway first.
-    if (levelIndex < LEVELS.length - 1) return startCutscene();
+    // Only Level 1 has a cutaway (the phone call and flight to London).
+    if (LEVEL.cutscene) return startCutscene();
     state = 'won';
     showOverlay(LEVEL.winTitle, LEVEL.winText);
   }
@@ -382,7 +410,11 @@
   // ---- Drawing: backdrop (screen space) -----------------------------------
   function drawBackdrop() {
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    if (LEVEL.target === 'pug') {
+    if (LEVEL.target === 'mistletoe') {
+      sky.addColorStop(0, '#0b1636');
+      sky.addColorStop(0.6, '#26407a');
+      sky.addColorStop(1, '#6a86b8');
+    } else if (LEVEL.target === 'pug') {
       sky.addColorStop(0, '#060a1a');
       sky.addColorStop(1, '#1c2746');
     } else {
@@ -391,7 +423,23 @@
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
-    if (LEVEL.target === 'pug') {
+    if (LEVEL.target === 'mistletoe') {
+      // Stars (they twinkle a little) and a big winter moon.
+      for (let i = 0; i < 70; i++) {
+        const sx = (i * 197.3) % W;
+        const sy = (i * 61.7) % (H * 0.55);
+        ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.35 * Math.sin(elapsed * 2 + i)})`;
+        ctx.fillRect(sx, sy, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1);
+      }
+      ctx.fillStyle = 'rgba(255,255,240,0.12)';
+      ctx.beginPath();
+      ctx.arc(W * 0.8, 84, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbf8e6';
+      ctx.beginPath();
+      ctx.arc(W * 0.8, 84, 28, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (LEVEL.target === 'pug') {
       // Moon over the Thames.
       ctx.fillStyle = '#f3eedb';
       ctx.beginPath();
@@ -598,7 +646,8 @@
   }
 
   function drawWorld() {
-    if (LEVEL.target === 'pug') drawLondonScenery();
+    if (LEVEL.target === 'mistletoe') drawSnowScenery();
+    else if (LEVEL.target === 'pug') drawLondonScenery();
     else drawSewerScenery();
 
     // Obstacles.
@@ -634,6 +683,12 @@
         ctx.fillRect(s.x, s.y + s.h - 6, s.w, 6);
       } else if (s.kind === 'stone') {
         drawStoneBlock(s);
+      } else if (s.kind === 'tree') {
+        drawXmasTree(s);
+      } else if (s.kind === 'garland') {
+        drawMarketStall(s);
+      } else if (s.kind === 'stump') {
+        drawStump(s);
       } else if (s.kind === 'bench') {
         drawParkBench(s);
       } else if (s.kind === 'phonebox') {
@@ -1009,6 +1064,410 @@
     ctx.stroke();
   }
 
+  // ---- Level 3: snowy Christmas village ------------------------------------
+  const SNOW_LAMPS = [200, 980, 1520, 2150];
+  const CABINS = [
+    { x: 90, w: 120 },
+    { x: 760, w: 140 },
+    { x: 1380, w: 130 },
+    { x: 2020, w: 150 },
+  ];
+
+  // Distant mountains, a ridge of snowy pines, cabins with lit windows, and warm
+  // lamp posts strung with lights. Scenery only: none of it blocks movement.
+  function drawSnowScenery() {
+    // Far mountains with snow caps.
+    for (let i = -1; i < 9; i++) {
+      const mx = i * 330 + 120;
+      const mh = 190 + ((i * 53 + 400) % 90);
+      ctx.fillStyle = '#34507f';
+      ctx.beginPath();
+      ctx.moveTo(mx - 220, FLOOR_Y);
+      ctx.lineTo(mx, FLOOR_Y - mh);
+      ctx.lineTo(mx + 220, FLOOR_Y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e8f0fb';
+      ctx.beginPath();
+      ctx.moveTo(mx - 52, FLOOR_Y - mh + 52);
+      ctx.lineTo(mx, FLOOR_Y - mh);
+      ctx.lineTo(mx + 52, FLOOR_Y - mh + 52);
+      ctx.lineTo(mx + 22, FLOOR_Y - mh + 40);
+      ctx.lineTo(mx, FLOOR_Y - mh + 56);
+      ctx.lineTo(mx - 24, FLOOR_Y - mh + 42);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Ridge of snowy pines.
+    for (let x = -10; x < WORLD_W; x += 46) {
+      const h = 70 + ((x * 29) % 40);
+      const bx = x + ((x * 7) % 13);
+      ctx.fillStyle = '#16322f';
+      for (let t = 0; t < 3; t++) {
+        const ty = FLOOR_Y - 10 - t * (h / 3.4);
+        const tw = 24 - t * 6;
+        ctx.beginPath();
+        ctx.moveTo(bx - tw, ty);
+        ctx.lineTo(bx, ty - h / 2.4);
+        ctx.lineTo(bx + tw, ty);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(235,244,255,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, FLOOR_Y - 10 - 2 * (h / 3.4) - h / 4.2);
+      ctx.lineTo(bx, FLOOR_Y - 10 - 2 * (h / 3.4) - h / 2.4);
+      ctx.lineTo(bx + 6, FLOOR_Y - 10 - 2 * (h / 3.4) - h / 4.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Cabins with snowy roofs, glowing windows, and a chimney.
+    for (const c of CABINS) {
+      const top = FLOOR_Y - 74;
+      ctx.fillStyle = '#3a2a24';
+      ctx.fillRect(c.x, top, c.w, 74);
+      ctx.fillStyle = '#4a3730';
+      for (let ly = top + 10; ly < FLOOR_Y; ly += 12) ctx.fillRect(c.x, ly, c.w, 2);
+      ctx.fillStyle = '#5a4136';
+      ctx.fillRect(c.x + c.w - 26, top - 30, 14, 34); // chimney
+      ctx.fillStyle = '#2a1e1a';
+      ctx.beginPath();
+      ctx.moveTo(c.x - 10, top + 2);
+      ctx.lineTo(c.x + c.w / 2, top - 38);
+      ctx.lineTo(c.x + c.w + 10, top + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f2f7ff';
+      ctx.beginPath();
+      ctx.moveTo(c.x - 12, top + 2);
+      ctx.lineTo(c.x + c.w / 2, top - 42);
+      ctx.lineTo(c.x + c.w + 12, top + 2);
+      ctx.lineTo(c.x + c.w + 12, top - 4);
+      ctx.lineTo(c.x + c.w / 2, top - 46 + 6);
+      ctx.lineTo(c.x - 12, top - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillRect(c.x + 14, top + 22, 22, 22);
+      ctx.fillRect(c.x + c.w - 36, top + 22, 22, 22);
+      ctx.fillStyle = '#4a3730';
+      ctx.fillRect(c.x + 24.5, top + 22, 3, 22);
+      ctx.fillRect(c.x + c.w - 26.5, top + 22, 3, 22);
+      // Warm spill of light on the snow.
+      const g = ctx.createRadialGradient(c.x + c.w / 2, FLOOR_Y, 4, c.x + c.w / 2, FLOOR_Y, c.w);
+      g.addColorStop(0, 'rgba(255,214,140,0.22)');
+      g.addColorStop(1, 'rgba(255,214,140,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(c.x - c.w / 2, FLOOR_Y - c.w, c.w * 2, c.w);
+      // Chimney smoke drifting up.
+      for (let k = 0; k < 4; k++) {
+        const ph = (elapsed * 0.35 + k * 0.25) % 1;
+        ctx.fillStyle = `rgba(220,228,240,${0.28 * (1 - ph)})`;
+        ctx.beginPath();
+        ctx.arc(c.x + c.w - 19 + Math.sin(ph * 5 + k) * 6, top - 34 - ph * 46, 5 + ph * 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Lamp posts with a warm glow and a little wreath.
+    for (const x of SNOW_LAMPS) {
+      const top = FLOOR_Y - 140;
+      const glow = ctx.createRadialGradient(x, top, 4, x, top, 130);
+      glow.addColorStop(0, 'rgba(255,224,160,0.32)');
+      glow.addColorStop(1, 'rgba(255,224,160,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 130, top - 130, 260, 260);
+      ctx.fillStyle = '#1b2230';
+      ctx.fillRect(x - 3, top, 6, FLOOR_Y - top);
+      ctx.fillRect(x - 10, top - 4, 20, 4);
+      ctx.fillStyle = '#ffe3a0';
+      ctx.fillRect(x - 6, top - 18, 12, 14);
+      ctx.fillStyle = '#1b2230';
+      ctx.beginPath();
+      ctx.moveTo(x - 9, top - 18);
+      ctx.lineTo(x + 9, top - 18);
+      ctx.lineTo(x, top - 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f2f7ff';
+      ctx.fillRect(x - 9, top - 22, 18, 4); // snow on the cap
+      ctx.strokeStyle = '#2f7a3f';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, top + 34, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#d6263b';
+      ctx.fillRect(x - 3, top + 41, 6, 5);
+    }
+    drawSnowGround();
+  }
+
+  // Snow-covered ground with soft drifts and a sparkle or two.
+  function drawSnowGround() {
+    ctx.fillStyle = '#dbe6f5';
+    ctx.fillRect(0, FLOOR_Y, WORLD_W, H);
+    ctx.fillStyle = '#c3d3ea';
+    for (let y = FLOOR_Y + 22; y < H; y += 26) ctx.fillRect(0, y, WORLD_W, 2);
+    ctx.fillStyle = '#f6faff';
+    ctx.fillRect(0, FLOOR_Y, WORLD_W, 4);
+    // Rounded drifts along the top edge.
+    ctx.fillStyle = '#f6faff';
+    for (let x = 0; x < WORLD_W; x += 90) {
+      const dh = 4 + ((x * 11) % 6);
+      ctx.beginPath();
+      ctx.ellipse(x + 40, FLOOR_Y + 1, 46, dh, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let x = 30; x < WORLD_W; x += 110) {
+      const tw = 0.5 + 0.5 * Math.sin(elapsed * 3 + x);
+      ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.5 * tw})`;
+      ctx.fillRect(x, FLOOR_Y + 12 + ((x * 5) % 18), 2, 2);
+    }
+  }
+
+  // Falling snow, drawn in screen space over the scene.
+  function drawSnowfall() {
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 90; i++) {
+      const fall = 0.12 + (i % 5) * 0.035; // slower flakes are further away
+      const y = ((elapsed * fall + i * 0.137) % 1) * H;
+      const x = ((i * 97.3 + Math.sin(elapsed * 0.8 + i) * 18) % W + W) % W;
+      const r = 1 + (i % 3) * 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Christmas tree obstacle. Tiers fill the whole hitbox width so the silhouette
+  // matches where the spy is blocked; the star sits just above the box.
+  function drawXmasTree(s) {
+    const x = s.x, y = s.y, w = s.w, h = s.h;
+    const trunkH = 8;
+    const tiers = h > 70 ? 4 : 3;
+    const bodyH = h - trunkH;
+    const tierH = bodyH / tiers;
+    // Trunk
+    ctx.fillStyle = '#5b3d22';
+    ctx.fillRect(x + w / 2 - 5, y + h - trunkH, 10, trunkH);
+    // Green tiers, widest at the bottom, each overlapping the one above
+    for (let t = tiers - 1; t >= 0; t--) {
+      const ty = y + t * tierH;
+      const half = w / 2 - (tiers - 1 - t) * (w * 0.04);
+      const tw = half * (0.62 + 0.38 * ((t + 1) / tiers));
+      ctx.fillStyle = t % 2 ? '#1f6b3a' : '#2b8a4b';
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, ty - (t === 0 ? 0 : tierH * 0.15));
+      ctx.lineTo(x + w / 2 + tw, ty + tierH * 1.18);
+      ctx.lineTo(x + w / 2 - tw, ty + tierH * 1.18);
+      ctx.closePath();
+      ctx.fill();
+      // Snow along the tier's upper edges
+      ctx.fillStyle = 'rgba(246,250,255,0.92)';
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, ty - (t === 0 ? 0 : tierH * 0.15));
+      ctx.lineTo(x + w / 2 + tw * 0.55, ty + tierH * 0.5);
+      ctx.lineTo(x + w / 2 + tw * 0.18, ty + tierH * 0.42);
+      ctx.lineTo(x + w / 2 - tw * 0.2, ty + tierH * 0.5);
+      ctx.lineTo(x + w / 2 - tw * 0.55, ty + tierH * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      // Baubles and twinkling lights on this tier
+      const cols = ['#e5283b', '#f5c518', '#4aa8ff', '#ff7ac8'];
+      for (let k = 0; k < 3; k++) {
+        const bx = x + w / 2 + (k - 1) * tw * 0.55 + ((t * 7 + k * 3) % 5) - 2;
+        const by = ty + tierH * (0.72 + 0.12 * ((k + t) % 2));
+        const on = 0.55 + 0.45 * Math.sin(elapsed * 4 + t * 2 + k * 1.7);
+        ctx.fillStyle = cols[(t + k) % cols.length];
+        ctx.globalAlpha = 0.55 + 0.45 * on;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    // Star on top
+    const sx = x + w / 2, sy = y - 4;
+    const tw2 = 0.5 + 0.5 * Math.sin(elapsed * 3);
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,220,100,0.95)';
+    ctx.shadowBlur = 6 + 6 * tw2;
+    ctx.fillStyle = '#ffd84a';
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? 3.2 : 7;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      ctx.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Christmas market stall: the crouch-under obstacle. A snowy roof wrapped in
+  // garland and a red bow, striped posts, and lights, with the open gap below.
+  function drawMarketStall(s) {
+    const postTop = s.y + s.h;
+    // Candy-striped posts
+    for (const px of [s.x + 8, s.x + s.w - 14]) {
+      for (let y = postTop, i = 0; y < FLOOR_Y; y += 8, i++) {
+        ctx.fillStyle = i % 2 ? '#f4f1e8' : '#c4262e';
+        ctx.fillRect(px, y, 6, Math.min(8, FLOOR_Y - y));
+      }
+    }
+    // Roof body: dark green garland
+    ctx.fillStyle = '#1f6b3a';
+    ctx.fillRect(s.x, s.y + 12, s.w, s.h - 26);
+    ctx.fillStyle = '#2b8a4b';
+    for (let x = s.x + 6; x < s.x + s.w - 4; x += 14) {
+      ctx.beginPath();
+      ctx.arc(x, s.y + s.h - 14, 8, 0, Math.PI);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#2a2d36';
+    ctx.fillRect(s.x, s.y + s.h - 14, s.w, 4);
+    // Snow cap, rounded
+    ctx.fillStyle = '#f6faff';
+    ctx.beginPath();
+    ctx.moveTo(s.x - 6, s.y + 16);
+    ctx.quadraticCurveTo(s.x + s.w / 2, s.y - 14, s.x + s.w + 6, s.y + 16);
+    ctx.lineTo(s.x + s.w + 6, s.y + 20);
+    ctx.lineTo(s.x - 6, s.y + 20);
+    ctx.closePath();
+    ctx.fill();
+    // Red bow in the middle
+    const bx = s.x + s.w / 2, by = s.y + 30;
+    ctx.fillStyle = '#d6263b';
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx - 14, by - 9);
+    ctx.lineTo(bx - 14, by + 9);
+    ctx.closePath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + 14, by - 9);
+    ctx.lineTo(bx + 14, by + 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#9d1626';
+    ctx.beginPath();
+    ctx.arc(bx, by, 4, 0, Math.PI * 2);
+    ctx.fill();
+    // String lights along the roof edge
+    const cols = ['#ffd84a', '#ff5a6e', '#6fd0ff', '#8dff9a'];
+    for (let x = s.x + 8, i = 0; x < s.x + s.w - 4; x += 16, i++) {
+      const on = 0.5 + 0.5 * Math.sin(elapsed * 5 + i * 1.3);
+      ctx.save();
+      ctx.shadowColor = cols[i % 4];
+      ctx.shadowBlur = 6 * on;
+      ctx.globalAlpha = 0.6 + 0.4 * on;
+      ctx.fillStyle = cols[i % 4];
+      ctx.beginPath();
+      ctx.arc(x, s.y + s.h - 5, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Snow-capped tree stump that the mistletoe sits on.
+  function drawStump(s) {
+    ctx.fillStyle = '#6b4a2b';
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.fillStyle = '#4e341d';
+    for (let x = s.x + 10; x < s.x + s.w - 4; x += 16) ctx.fillRect(x, s.y + 8, 3, s.h - 8);
+    // Cut top with growth rings
+    ctx.fillStyle = '#c99a64';
+    ctx.beginPath();
+    ctx.ellipse(s.x + s.w / 2, s.y, s.w / 2 + 3, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#9a6f3e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(s.x + s.w / 2, s.y, s.w / 3, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(s.x + s.w / 2, s.y, s.w / 6, 2.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Snow drifted against the base
+    ctx.fillStyle = '#f6faff';
+    ctx.beginPath();
+    ctx.ellipse(s.x + 6, s.y + s.h, 16, 7, 0, Math.PI, Math.PI * 2);
+    ctx.ellipse(s.x + s.w - 6, s.y + s.h, 18, 8, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Level 3 target: a sprig of mistletoe tied with a red ribbon, berries and all.
+  function drawMistletoe() {
+    const cx = TARGET.x + TARGET.w / 2;
+    const base = TARGET.y + TARGET.h;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3);
+    ctx.save();
+    ctx.shadowColor = 'rgba(160,255,170,0.95)';
+    ctx.shadowBlur = 12 + 8 * pulse;
+    // Stems crossing at the ribbon
+    ctx.strokeStyle = '#5c7a2e';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 3, base - 6);
+    ctx.lineTo(cx - 14, base - 22);
+    ctx.moveTo(cx + 3, base - 6);
+    ctx.lineTo(cx + 14, base - 22);
+    ctx.moveTo(cx, base - 6);
+    ctx.lineTo(cx, base - 30);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // Pairs of oval leaves
+    const leaf = (lx, ly, ang, len) => {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#3f9b4a';
+      ctx.beginPath();
+      ctx.ellipse(len / 2, 0, len / 2, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2a6e34';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(1, 0);
+      ctx.lineTo(len - 2, 0);
+      ctx.stroke();
+      ctx.restore();
+    };
+    leaf(cx - 14, base - 22, -2.7, 13);
+    leaf(cx - 14, base - 22, -1.9, 13);
+    leaf(cx + 14, base - 22, -0.45, 13);
+    leaf(cx + 14, base - 22, -1.25, 13);
+    leaf(cx, base - 30, -2.3, 12);
+    leaf(cx, base - 30, -0.85, 12);
+    leaf(cx - 7, base - 14, -3.0, 11);
+    leaf(cx + 7, base - 14, -0.15, 11);
+    // White berries (they glint)
+    ctx.fillStyle = '#fbfbf2';
+    for (const [bx, by] of [[cx - 3, base - 20], [cx + 3, base - 19], [cx, base - 24]]) {
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = `rgba(255,255,255,${0.6 + 0.4 * pulse})`;
+    ctx.fillRect(cx - 4, base - 21, 1.5, 1.5);
+    // Red ribbon bow
+    ctx.fillStyle = '#d6263b';
+    ctx.beginPath();
+    ctx.moveTo(cx, base - 7);
+    ctx.lineTo(cx - 8, base - 12);
+    ctx.lineTo(cx - 8, base - 2);
+    ctx.closePath();
+    ctx.moveTo(cx, base - 7);
+    ctx.lineTo(cx + 8, base - 12);
+    ctx.lineTo(cx + 8, base - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#9d1626';
+    ctx.beginPath();
+    ctx.arc(cx, base - 7, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Level 2 target: a flat-style pug (cream body, brown mask with a Y-shaped
   // muzzle, dark floppy ears, tan far legs and shading, curled tail).
   // Shapes are laid out in reference-image units (about 600 x 570) and scaled
@@ -1186,7 +1645,8 @@
 
   // The active level's target.
   function drawTarget() {
-    if (LEVEL.target === 'pug') drawPug();
+    if (LEVEL.target === 'mistletoe') drawMistletoe();
+    else if (LEVEL.target === 'pug') drawPug();
     else drawJewel();
   }
 
@@ -2484,6 +2944,7 @@
     drawSpy();
     ctx.restore();
     if (LEVEL.target === 'pug') drawRain();
+    else if (LEVEL.target === 'mistletoe') drawSnowfall();
     drawHUD();
   }
 
@@ -2501,7 +2962,7 @@
       return;
     }
     if (e.key === 'ArrowUp') jumpQueued = true;
-    if ((e.key === '1' || e.key === '2') && state !== 'playing') chooseLevel(Number(e.key) - 1);
+    if ((e.key === '1' || e.key === '2' || e.key === '3') && state !== 'playing') chooseLevel(Number(e.key) - 1);
     if ((e.key === 'Enter' || e.key === ' ') && state !== 'playing' && !onButton) {
       if (state === 'won') nextLevel();
       else start(state === 'caught');
@@ -2527,7 +2988,7 @@
   }
   showOverlay(
     'SPY KING',
-    'Sneak past the guards and lasers.\nTwo missions: the jewel, then the pug.\nDon\'t get caught.\n\nPick a level below, press 1 or 2, or press ENTER to start Level 1.',
+    'Sneak past the guards and lasers.\nThree missions: the jewel, the pug, then the mistletoe.\nDon\'t get caught.\n\nPick a level below, press 1, 2 or 3, or press ENTER to start Level 1.',
     true
   );
 
