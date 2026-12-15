@@ -35,7 +35,7 @@ app.get('/', (c) => {
           <kbd>Enter</kbd> / <kbd>Space</kbd> start &nbsp;·&nbsp; <kbd>R</kbd> retry from checkpoint &nbsp;·&nbsp; <kbd>Shift</kbd>+<kbd>R</kbd> restart level
         </p>
       </section>
-      <script src="/static/game.js?v=cp1"></script>
+      <script src="/static/game.js?v=trees"></script>
     </main>
   )
 })

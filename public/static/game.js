@@ -109,9 +109,9 @@
       winText: 'The mistletoe is yours. Ho ho ho!\n\nPress ENTER to play again from Level 1.',
       solids: [
         { kind: 'garland', x: 300, y: 350, w: 170, h: 90 }, // crouch under the garland right away
-        { kind: 'tree', x: 640, y: 424, w: 44, h: 56 }, // small Christmas tree: hop over it
-        { kind: 'tree', x: 1130, y: 390, w: 54, h: 90 }, // big Christmas tree: jump up onto it and over
-        { kind: 'tree', x: 1830, y: 424, w: 44, h: 56 }, // small Christmas tree just before the mistletoe
+        { kind: 'tree', x: 640, y: 390, w: 54, h: 90 }, // Christmas tree: jump over it
+        { kind: 'tree', x: 1130, y: 390, w: 54, h: 90 }, // Christmas tree: jump over it
+        { kind: 'tree', x: 1830, y: 390, w: 54, h: 90 }, // Christmas tree just before the mistletoe
         { kind: 'stump', x: 2300, y: 420, w: 70, h: 60 }, // mistletoe sits on top
       ],
       lasers: [

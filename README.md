@@ -32,7 +32,7 @@ Pick a level on the title screen with the **1 · Sewer Vault**, **2 · London** 
 - **Level 1 · Sewer Vault**: underground brick corridor with pipes, valves, and drips. Target: a jewel on a stone pedestal.
 - **Level 1 · Sewer Vault**: guards wear green shirts.
 - **Level 2 · London**: night skyline with Big Ben, gas lamps, wet pavement, and rain. Target: a pug on a stone plinth. Same mechanics, with a striped awning to crouch under and a red telephone box to jump onto and over. Guards wear red shirts.
-- **Level 3 · Winter Wonderland**: snowy night with mountains, pines, log cabins, wreathed lamp posts and falling snow. Same guards (navy winter coats) and lasers. Obstacles: decorated Christmas trees to jump over (two small, one tall), a candy-cane market stall to crouch under, and a tree stump holding the target, the mistletoe.
+- **Level 3 · Winter Wonderland**: snowy night with mountains, pines, log cabins, wreathed lamp posts and falling snow. Same guards (navy winter coats) and lasers. Obstacles: three decorated Christmas trees of the same large size to jump over, a candy-cane market stall to crouch under, and a tree stump holding the target, the mistletoe.
 - **Pug target**: the original first design (commit afeac8c). Tan body, dark brown mask, one dark ear, curly tail, and two legs (no collar or tag). Faces left (mirrored from the original). The reference-matched version is in commit d0d8920 if needed.
 
 ## Current Features
