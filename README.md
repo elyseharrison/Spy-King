@@ -84,11 +84,11 @@ pm2 start ecosystem.config.cjs   # serves on port 3000
 - **Tech Stack**: Hono, Vite, Canvas 2D, TypeScript (JSX)
 
 ## Checkpoints
-- Each level has 3 checkpoint flags (grey until reached, then a waving gold flag). Walk past one to save your progress automatically; a "CHECKPOINT SAVED" banner appears and the HUD shows `CHECKPOINT n/3`.
+- Level 1 has 2 checkpoint flags and Levels 2 and 3 have 3 (grey until reached, then a waving gold flag). Walk past one to save your progress automatically; a "CHECKPOINT SAVED" banner appears and the HUD shows `CHECKPOINT n/total`.
 - When you get caught, **R** or **ENTER** respawns you at the last checkpoint with detection cleared and guards back at their start positions. **Shift+R** restarts the level from the beginning.
 - Checkpoints are placed where no guard can ever see you, so a respawn is never an instant bust.
 - Progress lasts for the current level only (it is not stored between page loads) and resets when you pick or advance to a level.
-- Level 1 checkpoints at x = 710, 2055, 2230; Level 2 at x = 772, 1045, 1782; Level 3 at x = 780, 1045, 1765 (`checkpoints` array in each level in `public/static/game.js`).
+- Level 1 checkpoints at x = 710, 2055; Level 2 at x = 772, 1045, 1782; Level 3 at x = 780, 1045, 1765 (`checkpoints` array in each level in `public/static/game.js`).
 
 ## Cutscenes
 There are two cutscenes. Press **Enter**, **Space** or **Esc** to skip either one. Both live in `public/static/game.js` (`CUTS` table, `startCutscene`, `updateCutscene`, `drawCutscene`).

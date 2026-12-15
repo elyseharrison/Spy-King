@@ -70,7 +70,7 @@
         [1720, 1840, 60],
       ],
       // Spots no guard can ever see (past the crate tower, between lasers, etc.).
-      checkpoints: [710, 2055, 2230],
+      checkpoints: [710, 2055],
     },
     {
       name: 'Level 2 · London',
